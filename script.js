@@ -598,6 +598,16 @@ function updatePilihanKamar() {
       "Teratai 7.1", "Teratai 7.2"
     ];
 
+    kamarTeratai.forEach(kamar => {
+      selectRuang.innerHTML += `<option value="${kamar}">${kamar}</option>`;
+    });
+  } else {
+    for (let i = 1; i <= 13; i++) {
+      selectRuang.innerHTML += `<option value="${ruanganAktif} ${i}">${ruanganAktif} ${i}</option>`;
+    }
+  }
+}
+
 function formatTanggalDDMMYYYY(dateStr) {
   if (!dateStr) return "-";
   const parts = dateStr.split("-");
