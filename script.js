@@ -158,8 +158,107 @@ function isTercentang(val) {
   return s === "✓" || s.startsWith("✓");
 }
 
+function normalisasiTanggalSheet(nilaiTgl) {
+  if (!nilaiTgl) return "";
+  const str = String(nilaiTgl).trim();
+  if (!str || str === "-") return "";
+
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+    return str;
+  }
+
+  if (str.includes("T")) {
+    const dObj = new Date(str);
+    if (!isNaN(dObj.getTime())) {
+      const dd = String(dObj.getDate()).padStart(2, "0");
+      const mm = String(dObj.getMonth() + 1).padStart(2, "0");
+      const yyyy = dObj.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    }
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    return formatTanggalDDMMYYYY(str.slice(0, 10));
+  }
+
+  const parts = str.split("/");
+  if (parts.length === 3) {
+    return `${parts[0].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[2]}`;
+  }
+
+  return str;
+}
+
+function normalisasiRuanganSheet(nilaiRuang) {
+  const str = String(nilaiRuang || "").trim();
+  if (!str) return "Tulip";
+  if (/teratai/i.test(str)) return "Teratai";
+  if (/tulip/i.test(str)) return "Tulip";
+  return str;
+}
+
+function normalisasiRecordSupervisi(raw) {
+  const tglSupRaw = raw.tglSupervisi || raw.tgl_supervisi || raw["Tgl Supervisi"] || raw.tglRaw || "";
+  const tglFormatted = normalisasiTanggalSheet(tglSupRaw);
+  const tglIso = parseTanggalKeISO(tglFormatted) || (raw.tglRaw && /^\d{4}-\d{2}-\d{2}/.test(String(raw.tglRaw)) ? String(raw.tglRaw).slice(0, 10) : "");
+
+  return {
+    ...raw,
+    idData: String(raw.idData || raw.id_data || raw["ID Data"] || "").trim(),
+    ruangan: normalisasiRuanganSheet(raw.ruangan || raw.Ruangan),
+    tglRaw: tglIso,
+    tglSupervisi: tglFormatted,
+    noRm: String(raw.noRm || raw.no_rm || raw["No. RM"] || "").trim(),
+    namaPasien: String(raw.namaPasien || raw.nama_pasien || raw["Nama Pasien"] || "").trim(),
+    umur: String(raw.umur || raw.Umur || "").trim(),
+    diagnosa: String(raw.diagnosa || raw.Diagnosa || "").trim(),
+    penjamin: String(raw.penjamin || raw.Penjamin || "BPJS").trim(),
+    kamar: String(raw.kamar || raw.Kamar || raw.ruang || "").trim(),
+    dpjpUtama: String(raw.dpjpUtama || raw.dpjp_utama || raw["DPJP Utama"] || "").trim(),
+    rawatBersama: raw.rawatBersama || raw.rawat_bersama || raw["Rawat Bersama"] || "-",
+    mrs: String(raw.mrs || raw.MRS || raw["Status Pasien / MRS"] || "Pasien Lama").trim(),
+    krs: String(raw.krs || raw.KRS || raw["Status KRS"] || "Belum").trim(),
+    ketergantungan: String(raw.ketergantungan || raw.Ketergantungan || "Minimal").trim(),
+    terpasangInfus: String(raw.terpasangInfus || raw.terpasang_infus || raw["Terpasang Infus"] || "-").trim(),
+    antibiotik: String(raw.antibiotik || raw.Antibiotik || "-").trim(),
+    c_jatuh_awal: normalisasiChecklistItem(raw.c_jatuh_awal || raw["Jatuh: Asesmen awal"]),
+    c_jatuh_ulang: normalisasiChecklistItem(raw.c_jatuh_ulang || raw["Jatuh: Asesmen ulang"]),
+    c_jatuh_kie: normalisasiChecklistItem(raw.c_jatuh_kie || raw["Jatuh: KIE"]),
+    c_jatuh_tidak_resiko: normalisasiChecklistItem(raw.c_jatuh_tidak_resiko || raw["Jatuh: Tidak Resiko"]),
+    c_jatuh_gelang: normalisasiChecklistItem(raw.c_jatuh_gelang || raw["Jatuh: Gelang kuning"]),
+    c_nyeri_awal: normalisasiChecklistItem(raw.c_nyeri_awal || raw["Nyeri: Asesmen awal"]),
+    c_nyeri_ulang: normalisasiChecklistItem(raw.c_nyeri_ulang || raw["Nyeri: Asesmen ulang"]),
+    c_nyeri_kie: normalisasiChecklistItem(raw.c_nyeri_kie || raw["Nyeri: KIE"]),
+    c_id_injeksi: normalisasiChecklistItem(raw.c_id_injeksi || raw["Id: Injeksi"]),
+    c_id_nutrisi: normalisasiChecklistItem(raw.c_id_nutrisi || raw["Id: Nutrisi Parenteral"]),
+    c_id_transfusi: normalisasiChecklistItem(raw.c_id_transfusi || raw["Id: Transfusi"]),
+    c_id_sampling: normalisasiChecklistItem(raw.c_id_sampling || raw["Id: Sampling"]),
+    c_id_diagnostik: normalisasiChecklistItem(raw.c_id_diagnostik || raw["Id: Tindakan Diagnostik"]),
+    c_askep_pengkajian: normalisasiChecklistItem(raw.c_askep_pengkajian || raw["Askep: Pengkajian"]),
+    c_askep_diagnosa: normalisasiChecklistItem(raw.c_askep_diagnosa || raw["Askep: Diagnosa"]),
+    c_askep_intervensi: normalisasiChecklistItem(raw.c_askep_intervensi || raw["Askep: Intervensi"]),
+    c_askep_implementasi: normalisasiChecklistItem(raw.c_askep_implementasi || raw["Askep: Implementasi"]),
+    c_askep_evaluasi: normalisasiChecklistItem(raw.c_askep_evaluasi || raw["Askep: Evaluasi"]),
+    c_discharge: normalisasiChecklistItem(raw.c_discharge || raw["Discharge Planning"]),
+    c_dc: normalisasiChecklistItem(raw.c_dc || raw["DC"]),
+    c_ekg: normalisasiChecklistItem(raw.c_ekg || raw["EKG"]),
+    c_cemas: normalisasiChecklistItem(raw.c_cemas || raw["Cemas dan Pengetahuan"]),
+    c_operasi: normalisasiChecklistItem(raw.c_operasi || raw.operasi || raw["Operasi"]),
+    c_pathway: normalisasiChecklistItem(raw.c_pathway || raw["Clinical Pathway"]),
+    c_ews: normalisasiChecklistItem(raw.c_ews || raw["EWS"]),
+    c_isk: normalisasiChecklistItem(raw.c_isk || raw["ISK"]),
+    c_plebitis: normalisasiChecklistItem(raw.c_plebitis || raw["Plebitis"]),
+    c_restrain: normalisasiChecklistItem(raw.c_restrain || raw["Restrain"]),
+    c_tirah_baring: normalisasiChecklistItem(raw.c_tirah_baring || raw["Tirah baring"]),
+    c_kprs: normalisasiChecklistItem(raw.c_kprs || raw["KPRS"]),
+    keterangan: String(raw.keterangan || raw.Keterangan || "-").trim(),
+    namaPerawat: String(raw.namaPerawat || raw.nama_perawat || raw["Petugas Input"] || "-").trim()
+  };
+}
+
 function muatDataAwal() {
-  return fetch(WEB_APP_URL)
+  const urlDenganCacheBuster = `${WEB_APP_URL}?t=${Date.now()}`;
+  return fetch(urlDenganCacheBuster)
     .then(res => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
@@ -169,8 +268,14 @@ function muatDataAwal() {
         console.error("Server error saat memuat data:", data.message);
         return;
       }
-      if (data && Array.isArray(data.supervisi)) {
-        dataSupervisi = data.supervisi;
+      const listMentah = Array.isArray(data)
+        ? data
+        : (data && Array.isArray(data.supervisi) ? data.supervisi : null);
+
+      if (listMentah) {
+        dataSupervisi = listMentah
+          .map(normalisasiRecordSupervisi)
+          .filter(item => item.namaPasien !== "" || item.noRm !== "");
         perbaruiSaranNoRmBelumKrs();
         TampilkanTabelRekap();
         if (modeTampilan === "statistik") {
@@ -379,6 +484,7 @@ document.getElementById('loginForm').addEventListener('submit', function(e) {
       document.getElementById('infoPetugas').textContent = `Petugas: ${namaPerawatAktif}`;
       document.getElementById('loginModal').style.display = 'none';
       this.reset();
+      muatDataAwal();
     } else {
       alert((res && res.message) || "ID atau Password salah. Jika belum punya akun, klik tab Buat Akun.");
     }
@@ -1350,14 +1456,38 @@ document.getElementById('formKrsPopUp').addEventListener('submit', function(e) {
   });
 });
 
-function unduhExcel() {
-  let filterRuangVal = document.getElementById('filterRuangan').value;
-  let filterTglVal = document.getElementById('filterTanggal').value;
-  let filterTglFormatted = filterTglVal ? formatTanggalDDMMYYYY(filterTglVal) : "Semua_Tanggal";
+function formatHariTanggalIndonesia(isoDateStr) {
+  if (!isoDateStr) return "Semua Tanggal";
+  const parts = isoDateStr.split("-");
+  if (parts.length !== 3) return isoDateStr;
+  const dateObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  const namaHari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jum'at", "Sabtu"];
+  const namaBulan = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+  ];
+  return `${namaHari[dateObj.getDay()]}, ${dateObj.getDate()} ${namaBulan[dateObj.getMonth()]} ${dateObj.getFullYear()}`;
+}
 
-  let dataFilter = dataSupervisi.filter(item => {
-    let cocokRuangan = (filterRuangVal === "Semua" || item.ruangan === filterRuangVal);
-    let cocokTanggal = (!filterTglFormatted || item.tglSupervisi === filterTglFormatted);
+function gabungChecklistTercentang(daftarPasangan) {
+  const aktif = [];
+  daftarPasangan.forEach(([label, nilai]) => {
+    if (isTercentang(nilai)) {
+      const detail = ekstrakDalamKurung(nilai);
+      aktif.push(detail ? `✓ ${label} (${detail})` : `✓ ${label}`);
+    }
+  });
+  return aktif.length > 0 ? aktif.join("\n") : "-";
+}
+
+function unduhPdf() {
+  const filterRuangVal = document.getElementById('filterRuangan').value;
+  const filterTglVal = document.getElementById('filterTanggal').value;
+  const filterTglFormatted = filterTglVal ? formatTanggalDDMMYYYY(filterTglVal) : "";
+
+  const dataFilter = dataSupervisi.filter(item => {
+    const cocokRuangan = (filterRuangVal === "Semua" || item.ruangan === filterRuangVal);
+    const cocokTanggal = (!filterTglFormatted || item.tglSupervisi === filterTglFormatted);
     return cocokRuangan && cocokTanggal;
   });
 
@@ -1366,62 +1496,161 @@ function unduhExcel() {
     return;
   }
 
-  let dataExcel = dataFilter.map((item, index) => ({
-    "No": index + 1,
-    "Ruangan": item.ruangan,
-    "Tgl Supervisi": item.tglSupervisi,
-    "No. RM": item.noRm,
-    "Nama Pasien": item.namaPasien,
-    "Umur": item.umur,
-    "Diagnosa": item.diagnosa,
-    "Penjamin": item.penjamin,
-    "Kamar": item.kamar,
-    "DPJP Utama": item.dpjpUtama,
-    "Rawat Bersama": Array.isArray(item.rawatBersama) ? (item.rawatBersama.join('; ') || '-') : (item.rawatBersama || '-'),
-    "Status Pasien / MRS": item.mrs,
-    "Status KRS": item.krs,
-    "Ketergantungan": item.ketergantungan,
-    "Terpasang Infus": item.terpasangInfus || '-',
-    "Antibiotik": item.antibiotik || '-',
-    "Jatuh: Asesmen awal": normalisasiChecklistItem(item.c_jatuh_awal),
-    "Jatuh: Asesmen ulang": normalisasiChecklistItem(item.c_jatuh_ulang),
-    "Jatuh: KIE": normalisasiChecklistItem(item.c_jatuh_kie),
-    "Jatuh: Tidak Resiko": normalisasiChecklistItem(item.c_jatuh_tidak_resiko),
-    "Jatuh: Gelang kuning": normalisasiChecklistItem(item.c_jatuh_gelang),
-    "Nyeri: Asesmen awal": normalisasiChecklistItem(item.c_nyeri_awal),
-    "Nyeri: Asesmen ulang": normalisasiChecklistItem(item.c_nyeri_ulang),
-    "Nyeri: KIE": normalisasiChecklistItem(item.c_nyeri_kie),
-    "Id: Injeksi": normalisasiChecklistItem(item.c_id_injeksi),
-    "Id: Nutrisi Parenteral": normalisasiChecklistItem(item.c_id_nutrisi),
-    "Id: Transfusi": normalisasiChecklistItem(item.c_id_transfusi),
-    "Id: Sampling": normalisasiChecklistItem(item.c_id_sampling),
-    "Id: Tindakan Diagnostik": normalisasiChecklistItem(item.c_id_diagnostik),
-    "Askep: Pengkajian": normalisasiChecklistItem(item.c_askep_pengkajian),
-    "Askep: Diagnosa": normalisasiChecklistItem(item.c_askep_diagnosa),
-    "Askep: Intervensi": normalisasiChecklistItem(item.c_askep_intervensi),
-    "Askep: Implementasi": normalisasiChecklistItem(item.c_askep_implementasi),
-    "Askep: Evaluasi": normalisasiChecklistItem(item.c_askep_evaluasi),
-    "Discharge Planning": normalisasiChecklistItem(item.c_discharge),
-    "DC": normalisasiChecklistItem(item.c_dc),
-    "EKG": normalisasiChecklistItem(item.c_ekg),
-    "Cemas dan Pengetahuan": normalisasiChecklistItem(item.c_cemas),
-    "Operasi": normalisasiChecklistItem(item.c_operasi),
-    "Clinical Pathway": normalisasiChecklistItem(item.c_pathway),
-    "EWS": normalisasiChecklistItem(item.c_ews),
-    "ISK": normalisasiChecklistItem(item.c_isk),
-    "Plebitis": normalisasiChecklistItem(item.c_plebitis),
-    "Restrain": normalisasiChecklistItem(item.c_restrain),
-    "Tirah baring": normalisasiChecklistItem(item.c_tirah_baring),
-    "KPRS": normalisasiChecklistItem(item.c_kprs),
-    "Keterangan": item.keterangan,
-    "Petugas Input": item.namaPerawat || '-'
-  }));
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a4"
+  });
 
-  let worksheet = XLSX.utils.json_to_sheet(dataExcel);
-  let workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Data Supervisi");
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const labelRuangHeader = filterRuangVal === "Semua" ? "Semua Ruangan" : `Ruang ${filterRuangVal}`;
+  const labelTanggalHeader = filterTglVal
+    ? formatHariTanggalIndonesia(filterTglVal)
+    : `Semua Tanggal (${dataFilter[0].tglSupervisi || '-'})`;
 
-  XLSX.writeFile(workbook, `Supervisi_${filterRuangVal}_${filterTglFormatted.replace(/\//g, '-')}.xlsx`);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.text("Supervisi Rawat Inap", pageWidth / 2, 13, { align: "center" });
+  doc.setFontSize(11);
+  doc.text(labelRuangHeader, pageWidth / 2, 18.5, { align: "center" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.text(labelTanggalHeader, 14, 26);
+
+  const head = [[
+    "No",
+    "Nama, RM, Usia,\nDiagnosa",
+    "DPJP",
+    "Status MRS / KRS &\nKetergantungan",
+    "Infus &\nAntibiotik",
+    "Pencegahan Jatuh &\nManajemen Nyeri",
+    "Identifikasi &\nAskep",
+    "Indikator & Tindakan\nLainnya",
+    "Keterangan &\nPetugas"
+  ]];
+
+  const body = dataFilter.map((item, idx) => {
+    const infoPasien = [
+      item.namaPasien || "-",
+      `${item.umur || "-"} / ${item.noRm || "-"}`,
+      item.diagnosa || "-",
+      `${item.penjamin || "-"} (${item.kamar || item.ruangan || "-"})`
+    ].join("\n");
+
+    const rawatBersamaList = uraiDaftarDokterRawatBersama(item.rawatBersama);
+    const infoDpjp = [
+      item.dpjpUtama || "-",
+      rawatBersamaList.length > 0 ? `RB: ${rawatBersamaList.join(", ")}` : ""
+    ].filter(Boolean).join("\n");
+
+    const infoStatus = [
+      `MRS: ${item.mrs || "-"}`,
+      `KRS: ${item.krs || "-"}`,
+      `Ketergantungan: ${item.ketergantungan || "-"}`
+    ].join("\n");
+
+    const infoTerapi = [
+      `Infus: ${item.terpasangInfus || "-"}`,
+      `AB: ${item.antibiotik || "-"}`
+    ].join("\n");
+
+    const infoJatuhNyeri = gabungChecklistTercentang([
+      ["Jatuh: As. awal", item.c_jatuh_awal],
+      ["Jatuh: As. ulang", item.c_jatuh_ulang],
+      ["Jatuh: KIE", item.c_jatuh_kie],
+      ["Jatuh: Tidak Resiko", item.c_jatuh_tidak_resiko],
+      ["Gelang kuning", item.c_jatuh_gelang],
+      ["Nyeri: As. awal", item.c_nyeri_awal],
+      ["Nyeri: As. ulang", item.c_nyeri_ulang],
+      ["Nyeri: KIE", item.c_nyeri_kie]
+    ]);
+
+    const infoIdAskep = gabungChecklistTercentang([
+      ["Injeksi", item.c_id_injeksi],
+      ["Nutrisi Parenteral", item.c_id_nutrisi],
+      ["Transfusi", item.c_id_transfusi],
+      ["Sampling", item.c_id_sampling],
+      ["Tindakan Diagnostik", item.c_id_diagnostik],
+      ["Pengkajian", item.c_askep_pengkajian],
+      ["Diagnosa", item.c_askep_diagnosa],
+      ["Intervensi", item.c_askep_intervensi],
+      ["Implementasi", item.c_askep_implementasi],
+      ["Evaluasi", item.c_askep_evaluasi]
+    ]);
+
+    const infoLainnya = gabungChecklistTercentang([
+      ["Discharge Planning", item.c_discharge],
+      ["DC", item.c_dc],
+      ["EKG", item.c_ekg],
+      ["Cemas & Pengetahuan", item.c_cemas],
+      ["Operasi", item.c_operasi],
+      ["Clinical Pathway", item.c_pathway],
+      ["EWS", item.c_ews],
+      ["ISK", item.c_isk],
+      ["Plebitis", item.c_plebitis],
+      ["Restrain", item.c_restrain],
+      ["Tirah baring", item.c_tirah_baring],
+      ["KPRS", item.c_kprs]
+    ]);
+
+    const infoKet = [
+      item.keterangan && item.keterangan !== "-" ? item.keterangan : "",
+      `Petugas: ${item.namaPerawat || "-"}`
+    ].filter(Boolean).join("\n");
+
+    return [
+      idx + 1,
+      infoPasien,
+      infoDpjp,
+      infoStatus,
+      infoTerapi,
+      infoJatuhNyeri,
+      infoIdAskep,
+      infoLainnya,
+      infoKet
+    ];
+  });
+
+  doc.autoTable({
+    startY: 29,
+    head: head,
+    body: body,
+    theme: "grid",
+    styles: {
+      font: "helvetica",
+      fontSize: 7.5,
+      cellPadding: 2,
+      textColor: [20, 20, 20],
+      lineColor: [60, 60, 60],
+      lineWidth: 0.25,
+      valign: "top",
+      overflow: "linebreak"
+    },
+    headStyles: {
+      fillColor: [241, 245, 249],
+      textColor: [15, 23, 42],
+      fontStyle: "bold",
+      halign: "left",
+      valign: "middle"
+    },
+    columnStyles: {
+      0: { cellWidth: 8, halign: "center" },
+      1: { cellWidth: 40 },
+      2: { cellWidth: 34 },
+      3: { cellWidth: 36 },
+      4: { cellWidth: 26 },
+      5: { cellWidth: 32 },
+      6: { cellWidth: 32 },
+      7: { cellWidth: 36 },
+      8: { cellWidth: 25 }
+    },
+    margin: { left: 14, right: 14 }
+  });
+
+  const namaFileTgl = filterTglFormatted ? filterTglFormatted.replace(/\//g, "-") : "Semua_Tanggal";
+  doc.save(`Supervisi_${filterRuangVal}_${namaFileTgl}.pdf`);
 }
 
 function hapusData(index) {
