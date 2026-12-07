@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Modul Supervisi Rawat Inap</title>
   <link rel="stylesheet" href="style.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-</head>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script></head>
 <body>
 
 <!-- MODAL AKUN PETUGAS: LOGIN, DAFTAR, GANTI PASSWORD -->
@@ -507,8 +507,7 @@
     </div>
     <div style="align-self: flex-end; display: flex; gap: 8px;">
       <button type="button" class="btn-sm" onclick="resetFilterRiwayat()" style="background-color: #6c757d;">Reset Filter</button>
-      <button type="button" class="btn-sm" onclick="unduhExcel()" style="background-color: #198754;">Unduh Excel (.xlsx)</button>
-    </div>
+      <button type="button" class="btn-sm" onclick="unduhPdf()" style="background-color: #dc2626;">Unduh PDF (.pdf)</button>    </div>
   </div>
 
   <div class="table-container">
