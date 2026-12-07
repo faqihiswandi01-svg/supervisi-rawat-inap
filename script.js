@@ -586,10 +586,17 @@ function resetFilterRiwayat() {
 function updatePilihanKamar() {
   const selectRuang = document.getElementById('ruang');
   selectRuang.innerHTML = `<option value="">-- Pilih Kamar ${ruanganAktif} --</option>`;
-  for (let i = 1; i <= 13; i++) {
-    selectRuang.innerHTML += `<option value="${ruanganAktif} ${i}">${ruanganAktif} ${i}</option>`;
-  }
-}
+
+  if (ruanganAktif === "Teratai") {
+    const kamarTeratai = [
+      "Teratai 1.1", "Teratai 1.2",
+      "Teratai 2.1", "Teratai 2.2",
+      "Teratai 3.1", "Teratai 3.2",
+      "Teratai 4.1", "Teratai 4.2",
+      "Teratai 5.1", "Teratai 5.2",
+      "Teratai 6.1", "Teratai 6.2",
+      "Teratai 7.1", "Teratai 7.2"
+    ];
 
 function formatTanggalDDMMYYYY(dateStr) {
   if (!dateStr) return "-";
