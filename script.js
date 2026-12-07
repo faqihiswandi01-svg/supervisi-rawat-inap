@@ -33,6 +33,7 @@ const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbym7KE2HYUOU2yhQ7O4
 let ruanganAktif = "Tulip";
 let modeTampilan = "form";
 let statistikRuanganTarget = "Tulip";
+let tampilkanStatistikDiRiwayat = false;
 let dataSupervisi = [];
 let namaPerawatAktif = "";
 let konteksStatistikTerakhir = {
@@ -278,7 +279,7 @@ function muatDataAwal() {
           .filter(item => item.namaPasien !== "" || item.noRm !== "");
         perbaruiSaranNoRmBelumKrs();
         TampilkanTabelRekap();
-        if (modeTampilan === "statistik") {
+        if (modeTampilan === "statistik" || (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat)) {
           hitungStatistikRuangan(statistikRuanganTarget);
         }
       }
@@ -615,6 +616,7 @@ function closeNav() {
 function gantiRuangan(namaRuang) {
   ruanganAktif = namaRuang;
   modeTampilan = "form";
+  tampilkanStatistikDiRiwayat = false;
   perbaruiWarnaHeader(namaRuang);
 
   const tglAktif = document.getElementById('tglSupervisi').value || new Date().toISOString().split('T')[0];
@@ -627,50 +629,24 @@ function gantiRuangan(namaRuang) {
   document.getElementById("sectionForm").style.display = "block";
   document.getElementById("sectionStatistik").style.display = "none";
   document.getElementById("filterRiwayatBox").style.display = "none";
+  tutupDetailStatistik();
 
   TampilkanTabelRekap();
   closeNav();
-}
-
-function bukaStatistik(namaRuang) {
-  modeTampilan = "statistik";
-  statistikRuanganTarget = namaRuang;
-  perbaruiWarnaHeader(namaRuang);
-
-  document.getElementById("headerTitle").textContent = `Statistik Ruang ${namaRuang}`;
-  document.getElementById("labelRuanganAktif").textContent = `Dashboard Statistik Ruang ${namaRuang}`;
-  document.getElementById("titleStatistikRuang").textContent = `Statistik Supervisi - Ruang ${namaRuang}`;
-  document.getElementById("titleTabelRekap").textContent = `Data Supervisi - Ruang ${namaRuang}`;
-
-  document.getElementById("sectionForm").style.display = "none";
-  document.getElementById("sectionStatistik").style.display = "block";
-  document.getElementById("filterRiwayatBox").style.display = "none";
-  tutupDetailStatistik();
-
-  const today = document.getElementById('tglSupervisi').value;
-  document.getElementById('statFilterTanggal').value = today;
-
-  hitungStatistikRuangan(namaRuang);
-  TampilkanTabelRekap();
-  closeNav();
-}
-
-function resetStatFilterTanggal() {
-  document.getElementById('statFilterTanggal').value = "";
-  tutupDetailStatistik();
-  hitungStatistikRuangan(statistikRuanganTarget);
 }
 
 function bukaRiwayat() {
   modeTampilan = "riwayat";
+  tampilkanStatistikDiRiwayat = false;
   perbaruiWarnaHeader(ruanganAktif);
 
-  document.getElementById("headerTitle").textContent = "Riwayat & Edit Data";
-  document.getElementById("labelRuanganAktif").textContent = "Riwayat Data Supervisi Berdasarkan Ruangan & Tanggal";
+  document.getElementById("headerTitle").textContent = "Statistik, Riwayat & Edit";
+  document.getElementById("labelRuanganAktif").textContent = "Pilih Ruangan & Tanggal untuk Statistik, Riwayat, atau Edit Data";
   document.getElementById("titleTabelRekap").textContent = "Daftar Riwayat Data Supervisi";
 
   document.getElementById("sectionForm").style.display = "none";
   document.getElementById("sectionStatistik").style.display = "none";
+  tutupDetailStatistik();
 
   const filterBox = document.getElementById("filterRiwayatBox");
   filterBox.style.display = "flex";
@@ -686,7 +662,53 @@ function bukaRiwayat() {
 function resetFilterRiwayat() {
   document.getElementById('filterRuangan').value = "Semua";
   document.getElementById('filterTanggal').value = "";
+  tutupDetailStatistik();
+
+  if (tampilkanStatistikDiRiwayat) {
+    perbaruiStatistikDariFilterRiwayat();
+  }
   TampilkanTabelRekap();
+}
+
+function toggleStatistikDiRiwayat() {
+  tampilkanStatistikDiRiwayat = !tampilkanStatistikDiRiwayat;
+  const sectionStat = document.getElementById("sectionStatistik");
+
+  if (tampilkanStatistikDiRiwayat) {
+    sectionStat.style.display = "block";
+    perbaruiStatistikDariFilterRiwayat();
+  } else {
+    sectionStat.style.display = "none";
+    tutupDetailStatistik();
+  }
+}
+
+function perbaruiStatistikDariFilterRiwayat() {
+  const ruangDipilih = document.getElementById('filterRuangan') ? document.getElementById('filterRuangan').value : "Semua";
+  const tglDipilih = document.getElementById('filterTanggal') ? document.getElementById('filterTanggal').value : "";
+
+  statistikRuanganTarget = ruangDipilih;
+  perbaruiWarnaHeader(ruangDipilih === "Teratai" ? "Teratai" : "Tulip");
+
+  const labelRuang = ruangDipilih === "Semua" ? "Semua Ruangan" : `Ruang ${ruangDipilih}`;
+  document.getElementById("titleStatistikRuang").textContent = `Statistik Supervisi - ${labelRuang}`;
+
+  const statTglInput = document.getElementById('statFilterTanggal');
+  if (statTglInput) {
+    statTglInput.value = tglDipilih;
+  }
+
+  hitungStatistikRuangan(ruangDipilih);
+}
+
+function resetStatFilterTanggal() {
+  document.getElementById('statFilterTanggal').value = "";
+  if (modeTampilan === "riwayat" && document.getElementById('filterTanggal')) {
+    document.getElementById('filterTanggal').value = "";
+    TampilkanTabelRekap();
+  }
+  tutupDetailStatistik();
+  hitungStatistikRuangan(statistikRuanganTarget);
 }
 
 function updatePilihanKamar() {
@@ -1248,8 +1270,8 @@ document.getElementById('supervisiForm').addEventListener('submit', function (e)
 
     perbaruiSaranNoRmBelumKrs();
     TampilkanTabelRekap();
-    if (modeTampilan === "statistik") {
-      hitungStatistikRuangan(statistikRuanganTarget);
+    if (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat) {
+      perbaruiStatistikDariFilterRiwayat();
     }
     resetSemuaInputForm(tglPertahankan);
   }).catch(() => {
@@ -1270,19 +1292,12 @@ function TampilkanTabelRekap() {
   let filterTglVal = document.getElementById('filterTanggal') ? document.getElementById('filterTanggal').value : "";
   let filterTglFormatted = filterTglVal ? formatTanggalDDMMYYYY(filterTglVal) : "";
 
-  let statTglVal = document.getElementById('statFilterTanggal') ? document.getElementById('statFilterTanggal').value : "";
-  let statTglFormatted = statTglVal ? formatTanggalDDMMYYYY(statTglVal) : "";
-
   let no = 1;
   dataSupervisi.forEach((item, index) => {
     let tampilkan = false;
 
     if (modeTampilan === "form" && item.ruangan === ruanganAktif) {
       if (!formTglFormatted || item.tglSupervisi === formTglFormatted) {
-        tampilkan = true;
-      }
-    } else if (modeTampilan === "statistik" && item.ruangan === statistikRuanganTarget) {
-      if (!statTglFormatted || item.tglSupervisi === statTglFormatted) {
         tampilkan = true;
       }
     } else if (modeTampilan === "riwayat") {
@@ -1450,7 +1465,9 @@ document.getElementById('formKrsPopUp').addEventListener('submit', function(e) {
     tutupModalKrs();
     perbaruiSaranNoRmBelumKrs();
     TampilkanTabelRekap();
-    if (modeTampilan === "statistik") hitungStatistikRuangan(statistikRuanganTarget);
+    if (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat) {
+      perbaruiStatistikDariFilterRiwayat();
+    }
   }).catch(() => {
     alert("Gagal terhubung ke server saat menyimpan status KRS.");
   });
@@ -1670,7 +1687,9 @@ function hapusData(index) {
       dataSupervisi.splice(index, 1);
       perbaruiSaranNoRmBelumKrs();
       TampilkanTabelRekap();
-      if (modeTampilan === "statistik") hitungStatistikRuangan(statistikRuanganTarget);
+      if (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat) {
+        perbaruiStatistikDariFilterRiwayat();
+      }
     }).catch(() => {
       alert("Gagal menghapus di Google Sheets. Periksa koneksi internet.");
     });
@@ -1678,7 +1697,9 @@ function hapusData(index) {
     dataSupervisi.splice(index, 1);
     perbaruiSaranNoRmBelumKrs();
     TampilkanTabelRekap();
-    if (modeTampilan === "statistik") hitungStatistikRuangan(statistikRuanganTarget);
+    if (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat) {
+      perbaruiStatistikDariFilterRiwayat();
+    }
   }
 }
 
@@ -1688,6 +1709,7 @@ function editData(index) {
 
   ruanganAktif = item.ruangan || "Tulip";
   modeTampilan = "form";
+  tampilkanStatistikDiRiwayat = false;
   perbaruiWarnaHeader(ruanganAktif);
 
   document.getElementById("headerTitle").textContent = `Ruang ${ruanganAktif} (Edit)`;
@@ -1982,22 +2004,35 @@ function formatRingkasanPeta(petaCount) {
 }
 
 function hitungStatistikRuangan(namaRuang) {
-  const statTglVal = document.getElementById('statFilterTanggal').value;
+  const filterTglRiwayat = (modeTampilan === "riwayat" && document.getElementById('filterTanggal'))
+    ? document.getElementById('filterTanggal').value
+    : "";
+  const statTglInput = document.getElementById('statFilterTanggal');
+  const statTglVal = modeTampilan === "riwayat"
+    ? filterTglRiwayat
+    : (statTglInput ? statTglInput.value : "");
+  if (statTglInput && modeTampilan === "riwayat") {
+    statTglInput.value = statTglVal;
+  }
+
   const statTglFormatted = statTglVal ? formatTanggalDDMMYYYY(statTglVal) : "";
   const infoRentangEl = document.getElementById('infoRentangStatistik');
 
   if (infoRentangEl) {
+    const labelRuangInfo = namaRuang === "Semua" ? "Semua Ruangan" : `Ruang ${namaRuang}`;
     if (statTglVal) {
       const [y, m, d] = statTglVal.split('-').map(Number);
       const tglKemarin = new Date(y, m - 1, d - 1);
       const tglKemarinStr = `${String(tglKemarin.getDate()).padStart(2, '0')}/${String(tglKemarin.getMonth() + 1).padStart(2, '0')}/${tglKemarin.getFullYear()}`;
-      infoRentangEl.textContent = `Statistik 12.00: ${tglKemarinStr} jam 12.00 s/d ${statTglFormatted} jam 12.00 | Poin 7 (Dokter): tanggal ${statTglFormatted}`;
+      infoRentangEl.textContent = `${labelRuangInfo} | Statistik 12.00: ${tglKemarinStr} jam 12.00 s/d ${statTglFormatted} jam 12.00 | Poin 7 (Dokter): tanggal ${statTglFormatted}`;
     } else {
-      infoRentangEl.textContent = "Menampilkan semua tanggal (filter tanggal dikosongkan)";
+      infoRentangEl.textContent = `${labelRuangInfo} | Menampilkan semua tanggal (filter tanggal dikosongkan)`;
     }
   }
 
-  const dataRuang = dataSupervisi.filter(i => i.ruangan === namaRuang);
+  const dataRuang = namaRuang === "Semua"
+    ? dataSupervisi
+    : dataSupervisi.filter(i => i.ruangan === namaRuang);
   const dataWindow12 = dataRuang.filter(i => masukWindow12Ke12(i, statTglVal));
   const dataTanggalHari = dataRuang.filter(i => !statTglFormatted || i.tglSupervisi === statTglFormatted);
 
@@ -2143,7 +2178,6 @@ function hitungStatistikRuangan(namaRuang) {
   };
 
   renderDaftarDokterMerawat(dokterPasienMap);
-  TampilkanTabelRekap();
 }
 
 function renderDaftarDokterMerawat(dokterPasienMap) {
