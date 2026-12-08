@@ -39,6 +39,7 @@ let namaPerawatAktif = "";
 let konteksStatistikTerakhir = {
   dataWindow12: [],
   dataTanggalHari: [],
+  listPasienKrs: [],
   dokterPasienMap: new Map()
 };
 
@@ -2022,6 +2023,60 @@ function masukWindow12Ke12(item, statTglIso) {
   return cocokMrs || cocokKrs || cocokSup;
 }
 
+function kunciUnikPasien(item) {
+  const rm = String(item.noRm || "").trim().toLowerCase();
+  if (rm && rm !== "-") return `rm:${rm}`;
+  const nama = String(item.namaPasien || "").trim().toLowerCase();
+  const kamar = String(item.kamar || item.ruangan || "").trim().toLowerCase();
+  return `nama:${nama}|kamar:${kamar}`;
+}
+
+function skorWaktuEntri(item) {
+  const isoSup = item.tglRaw || parseTanggalKeISO(item.tglSupervisi);
+  if (!isoSup) return 0;
+  const [y, m, d] = isoSup.split('-').map(Number);
+  return new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+}
+
+function deduplikasiPasienStatistik(daftarData) {
+  const petaPasien = new Map();
+
+  daftarData.forEach((item, idx) => {
+    const kunci = kunciUnikPasien(item);
+    if (!petaPasien.has(kunci)) {
+      petaPasien.set(kunci, { item: { ...item }, skor: skorWaktuEntri(item), urutan: idx });
+      return;
+    }
+
+    const lama = petaPasien.get(kunci);
+    const skorBaru = skorWaktuEntri(item);
+    const entriTerbaru = (skorBaru > lama.skor || (skorBaru === lama.skor && idx >= lama.urutan))
+      ? { ...item }
+      : { ...lama.item };
+
+    const entriBaru = [lama.item, item].find(x => String(x.mrs || '').startsWith('Baru'));
+    if (entriBaru) {
+      entriTerbaru.mrs = entriBaru.mrs;
+      if (isTercentang(entriBaru.c_discharge)) {
+        entriTerbaru.c_discharge = entriBaru.c_discharge;
+      }
+    }
+
+    const entriKrs = [item, lama.item].find(x => String(x.krs || '').startsWith('Sudah Pulang'));
+    if (entriKrs) {
+      entriTerbaru.krs = entriKrs.krs;
+    }
+
+    petaPasien.set(kunci, {
+      item: entriTerbaru,
+      skor: Math.max(lama.skor, skorBaru),
+      urutan: Math.max(lama.urutan, idx)
+    });
+  });
+
+  return Array.from(petaPasien.values()).map(v => v.item);
+}
+
 function ekstrakAsalPasienBaru(item) {
   const mrsStr = String(item.mrs || '');
   const idxAsal = mrsStr.indexOf('Asal:');
@@ -2079,8 +2134,12 @@ function hitungStatistikRuangan(namaRuang) {
   const dataRuang = namaRuang === "Semua"
     ? dataSupervisi
     : dataSupervisi.filter(i => i.ruangan === namaRuang);
-  const dataWindow12 = dataRuang.filter(i => masukWindow12Ke12(i, statTglVal));
-  const dataTanggalHari = dataRuang.filter(i => !statTglFormatted || i.tglSupervisi === statTglFormatted);
+  const dataWindow12 = deduplikasiPasienStatistik(
+    dataRuang.filter(i => masukWindow12Ke12(i, statTglVal))
+  );
+  const dataTanggalHari = deduplikasiPasienStatistik(
+    dataRuang.filter(i => !statTglFormatted || i.tglSupervisi === statTglFormatted)
+  );
 
   const totalPasien = dataWindow12.length;
   const totalMinimal = dataWindow12.filter(i => i.ketergantungan === 'Minimal').length;
@@ -2094,7 +2153,9 @@ function hitungStatistikRuangan(namaRuang) {
     petaAsalBaru.set(asal, (petaAsalBaru.get(asal) || 0) + 1);
   });
 
-  const semuaKrsRuang = dataRuang.filter(i => String(i.krs || '').startsWith('Sudah Pulang'));
+  const semuaKrsRuang = deduplikasiPasienStatistik(
+    dataRuang.filter(i => String(i.krs || '').startsWith('Sudah Pulang'))
+  );
   const listPasienKrs = !statTglVal
     ? semuaKrsRuang
     : semuaKrsRuang.filter(i => {
@@ -2228,6 +2289,7 @@ function hitungStatistikRuangan(namaRuang) {
   konteksStatistikTerakhir = {
     dataWindow12,
     dataTanggalHari,
+    listPasienKrs,
     dokterPasienMap
   };
 
