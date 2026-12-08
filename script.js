@@ -258,7 +258,7 @@ function normalisasiRecordSupervisi(raw) {
 }
 
 function muatDataAwal() {
-  const urlDenganCacheBuster = `${WEB_APP_URL}?t=${Date.now()}`;
+  const urlDenganCacheBuster = `${WEB_APP_URL}?semua=1&t=${Date.now()}`;
   return fetch(urlDenganCacheBuster)
     .then(res => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -279,7 +279,7 @@ function muatDataAwal() {
           .filter(item => item.namaPasien !== "" || item.noRm !== "");
         perbaruiSaranNoRmBelumKrs();
         TampilkanTabelRekap();
-        if (modeTampilan === "statistik" || (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat)) {
+        if (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat) {
           hitungStatistikRuangan(statistikRuanganTarget);
         }
       }
@@ -745,10 +745,20 @@ function formatTanggalDDMMYYYY(dateStr) {
 
 function parseTanggalKeISO(tglStr) {
   if (!tglStr || tglStr === "-") return "";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(tglStr)) return tglStr;
-  const parts = tglStr.split("/");
+  const s = String(tglStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+
+  const isoPrefix = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoPrefix) return isoPrefix[1];
+
+  const parts = s.split("/");
   if (parts.length === 3) {
-    return `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
+    const p0 = parts[0].trim();
+    const p1 = parts[1].trim();
+    const p2 = parts[2].trim();
+    if (p2.length === 4) {
+      return `${p2}-${p1.padStart(2, "0")}-${p0.padStart(2, "0")}`;
+    }
   }
   return "";
 }
@@ -1945,7 +1955,7 @@ function editData(index) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function ekstrakWaktuItemKeMenit(item) {
+function ekstrakWaktuMrsKeMenit(item) {
   const mrsStr = String(item.mrs || '');
   const mrsMatch = mrsStr.match(/Baru \((\d{2}\/\d{2}\/\d{4})(?:\s+pukul\s+(\d{2})\.(\d{2}))?\)/);
   if (mrsMatch) {
@@ -1957,23 +1967,59 @@ function ekstrakWaktuItemKeMenit(item) {
       return new Date(y, m - 1, d, jam, menit, 0, 0).getTime();
     }
   }
+  return null;
+}
 
+function ekstrakWaktuKrsKeMenit(item) {
+  const krsStr = String(item.krs || '');
+  if (!krsStr.startsWith('Sudah Pulang')) return null;
+
+  const krsMatch = krsStr.match(/Sudah Pulang \((\d{2}\/\d{2}\/\d{4})(?:\s+pukul\s+(\d{2})\.(\d{2}))?\)/);
+  if (krsMatch) {
+    const iso = parseTanggalKeISO(krsMatch[1]);
+    if (iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const jam = krsMatch[2] ? Number(krsMatch[2]) : 12;
+      const menit = krsMatch[3] ? Number(krsMatch[3]) : 0;
+      return new Date(y, m - 1, d, jam, menit, 0, 0).getTime();
+    }
+  }
+
+  const isoSup = item.tglRaw || parseTanggalKeISO(item.tglSupervisi);
+  if (isoSup) {
+    const [y, m, d] = isoSup.split('-').map(Number);
+    return new Date(y, m - 1, d, 12, 0, 0, 0).getTime();
+  }
+  return null;
+}
+
+function ekstrakWaktuSupervisiKeMenit(item) {
   const isoSup = item.tglRaw || parseTanggalKeISO(item.tglSupervisi);
   if (!isoSup) return null;
   const [y, m, d] = isoSup.split('-').map(Number);
-  return new Date(y, m - 1, d, 7, 0, 0, 0).getTime();
+  return new Date(y, m - 1, d, 8, 0, 0, 0).getTime();
+}
+
+function rentangWindow12Ke12Ms(statTglIso) {
+  const [y, m, d] = statTglIso.split('-').map(Number);
+  const akhir = new Date(y, m - 1, d, 12, 0, 0, 0).getTime();
+  const awal = new Date(y, m - 1, d - 1, 12, 0, 0, 0).getTime();
+  return { awal, akhir };
 }
 
 function masukWindow12Ke12(item, statTglIso) {
   if (!statTglIso) return true;
-  const waktuItem = ekstrakWaktuItemKeMenit(item);
-  if (waktuItem === null) return false;
+  const { awal, akhir } = rentangWindow12Ke12Ms(statTglIso);
 
-  const [y, m, d] = statTglIso.split('-').map(Number);
-  const akhir = new Date(y, m - 1, d, 12, 0, 0, 0).getTime();
-  const awal = new Date(y, m - 1, d - 1, 12, 0, 0, 0).getTime();
+  const waktuMrs = ekstrakWaktuMrsKeMenit(item);
+  const waktuKrs = ekstrakWaktuKrsKeMenit(item);
+  const waktuSup = ekstrakWaktuSupervisiKeMenit(item);
 
-  return waktuItem >= awal && waktuItem <= akhir;
+  const cocokMrs = waktuMrs !== null && waktuMrs >= awal && waktuMrs <= akhir;
+  const cocokKrs = waktuKrs !== null && waktuKrs >= awal && waktuKrs <= akhir;
+  const cocokSup = waktuSup !== null && waktuSup >= awal && waktuSup <= akhir;
+
+  return cocokMrs || cocokKrs || cocokSup;
 }
 
 function ekstrakAsalPasienBaru(item) {
@@ -2048,7 +2094,15 @@ function hitungStatistikRuangan(namaRuang) {
     petaAsalBaru.set(asal, (petaAsalBaru.get(asal) || 0) + 1);
   });
 
-  const listPasienKrs = dataWindow12.filter(i => String(i.krs || '').startsWith('Sudah Pulang'));
+  const semuaKrsRuang = dataRuang.filter(i => String(i.krs || '').startsWith('Sudah Pulang'));
+  const listPasienKrs = !statTglVal
+    ? semuaKrsRuang
+    : semuaKrsRuang.filter(i => {
+        const wKrs = ekstrakWaktuKrsKeMenit(i);
+        if (wKrs === null) return false;
+        const { awal, akhir } = rentangWindow12Ke12Ms(statTglVal);
+        return wKrs >= awal && wKrs <= akhir;
+      });
   const petaKetKrs = new Map();
   listPasienKrs.forEach(i => {
     const ket = ekstrakKeteranganKrs(i);
@@ -2210,6 +2264,7 @@ function tampilkanPasienDokter(namaDokter) {
 
 function tampilkanDetailStatistik(kategori) {
   const sumber = konteksStatistikTerakhir.dataWindow12 || [];
+  const sumberKrs = konteksStatistikTerakhir.listPasienKrs || sumber.filter(i => String(i.krs || '').startsWith('Sudah Pulang'));
   let judul = "Rincian Pasien";
   let list = [];
   let formatterExtra = null;
@@ -2238,7 +2293,7 @@ function tampilkanDetailStatistik(kategori) {
       break;
     case 'pasien_krs':
       judul = "Total Pasien KRS";
-      list = sumber.filter(i => String(i.krs || '').startsWith('Sudah Pulang'));
+      list = sumberKrs;
       formatterExtra = item => `Keterangan: ${ekstrakKeteranganKrs(item)}`;
       break;
     case 'gelang_kuning':
@@ -2247,7 +2302,7 @@ function tampilkanDetailStatistik(kategori) {
       break;
     case 'krs_gelang_kuning':
       judul = "Pasien KRS Masih Terpasang Gelang Kuning";
-      list = sumber.filter(i => String(i.krs || '').startsWith('Sudah Pulang') && isTercentang(i.c_jatuh_gelang));
+      list = sumberKrs.filter(i => isTercentang(i.c_jatuh_gelang));
       break;
     case 'tindakan_dc':
       judul = "Pasien Pemasangan DC";
@@ -2279,7 +2334,7 @@ function tampilkanDetailStatistik(kategori) {
       break;
     case 'krs_meninggal':
       judul = "Pasien KRS Meninggal";
-      list = sumber.filter(i => String(i.krs || '').startsWith('Sudah Pulang') && ekstrakKeteranganKrs(i).toLowerCase().includes('meninggal'));
+      list = sumberKrs.filter(i => ekstrakKeteranganKrs(i).toLowerCase().includes('meninggal'));
       formatterExtra = item => `Keterangan: ${ekstrakKeteranganKrs(item)}`;
       break;
     case 'nyeri_awal':
