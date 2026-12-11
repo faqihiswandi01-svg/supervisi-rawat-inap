@@ -2190,6 +2190,7 @@ function hitungStatistikRuangan(namaRuang) {
   });
 
   const listBaruDischarge = listPasienBaru.filter(i => isTercentang(i.c_discharge));
+  const listJatuhAwal = dataWindow12.filter(i => isTercentang(i.c_jatuh_awal));
 
   const listAntibiotik = dataWindow12.filter(i => i.antibiotik && i.antibiotik !== '-');
   const petaAntibiotik = new Map();
@@ -2268,6 +2269,9 @@ function hitungStatistikRuangan(namaRuang) {
   document.getElementById('subTindakanEkg').textContent = `Petugas: ${formatRingkasanPeta(petaPetugasEkg)}`;
 
   document.getElementById('statBaruDischarge').textContent = listBaruDischarge.length;
+
+  const statJatuhAwalEl = document.getElementById('statJatuhAwal');
+  if (statJatuhAwalEl) statJatuhAwalEl.textContent = listJatuhAwal.length;
 
   document.getElementById('statAntibiotik').textContent = listAntibiotik.length;
   document.getElementById('subAntibiotik').textContent = `Antibiotik: ${formatRingkasanPeta(petaAntibiotik)}`;
@@ -2382,6 +2386,10 @@ function tampilkanDetailStatistik(kategori) {
       judul = "Pasien Baru yang Discharge";
       list = sumber.filter(i => String(i.mrs || '').startsWith('Baru') && isTercentang(i.c_discharge));
       formatterExtra = item => `Asal: ${ekstrakAsalPasienBaru(item)}`;
+      break;
+    case 'jatuh_awal':
+      judul = "Asesmen Awal Jatuh";
+      list = sumber.filter(i => isTercentang(i.c_jatuh_awal));
       break;
     case 'antibiotik':
       judul = "Pasien Mendapatkan Antibiotik";
