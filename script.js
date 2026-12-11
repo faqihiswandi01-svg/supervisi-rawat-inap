@@ -591,6 +591,8 @@ function refreshHalamanRuangan() {
 
   if (modeTampilan === "form") {
     resetSemuaInputForm(tglAktif);
+    const secStat = document.getElementById("sectionStatistik");
+    if (secStat) secStat.style.display = "none";
   }
 
   if (btnRefresh) {
@@ -672,6 +674,7 @@ function resetFilterRiwayat() {
 }
 
 function toggleStatistikDiRiwayat() {
+  if (modeTampilan !== "riwayat") return;
   tampilkanStatistikDiRiwayat = !tampilkanStatistikDiRiwayat;
   const sectionStat = document.getElementById("sectionStatistik");
 
@@ -685,6 +688,7 @@ function toggleStatistikDiRiwayat() {
 }
 
 function perbaruiStatistikDariFilterRiwayat() {
+  if (modeTampilan !== "riwayat") return;
   const ruangDipilih = document.getElementById('filterRuangan') ? document.getElementById('filterRuangan').value : "Semua";
   statistikRuanganTarget = ruangDipilih;
   perbaruiWarnaHeader(ruangDipilih === "Teratai" ? "Teratai" : "Tulip");
@@ -2011,8 +2015,10 @@ function masukWindow12Ke12(item, statTglIso) {
   const cocokMrs = waktuMrs !== null && waktuMrs >= awal && waktuMrs <= akhir;
   const cocokKrs = waktuKrs !== null && waktuKrs >= awal && waktuKrs <= akhir;
   const cocokSup = waktuSup !== null && waktuSup >= awal && waktuSup <= akhir;
+  const tglDipilihFormatted = formatTanggalDDMMYYYY(statTglIso);
+  const cocokTglPersis = item.tglSupervisi === tglDipilihFormatted;
 
-  return cocokMrs || cocokKrs || cocokSup;
+  return cocokMrs || cocokKrs || cocokSup || cocokTglPersis;
 }
 
 function kunciUnikPasien(item) {
@@ -2097,13 +2103,15 @@ function formatRingkasanPeta(petaCount) {
 }
 
 function hitungStatistikRuangan(namaRuang) {
-  const filterTglRiwayat = (modeTampilan === "riwayat" && document.getElementById('filterTanggal'))
+  const secStat = document.getElementById("sectionStatistik");
+  if (modeTampilan !== "riwayat") {
+    if (secStat) secStat.style.display = "none";
+    return;
+  }
+
+  const statTglVal = document.getElementById('filterTanggal')
     ? document.getElementById('filterTanggal').value
     : "";
-  const formTglVal = document.getElementById('tglSupervisi')
-    ? document.getElementById('tglSupervisi').value
-    : "";
-  const statTglVal = modeTampilan === "riwayat" ? filterTglRiwayat : formTglVal;
 
   const statTglFormatted = statTglVal ? formatTanggalDDMMYYYY(statTglVal) : "";
   const infoRentangEl = document.getElementById('infoRentangStatistik');
@@ -2177,6 +2185,8 @@ function hitungStatistikRuangan(namaRuang) {
   });
 
   const listBaruDischarge = listPasienBaru.filter(i => isTercentang(i.c_discharge));
+  const listJatuhAwal = listPasienBaru.filter(i => isTercentang(i.c_jatuh_awal));
+  const listNyeriAwal = listPasienBaru.filter(i => isTercentang(i.c_nyeri_awal));
 
   const listAntibiotik = dataWindow12.filter(i => i.antibiotik && i.antibiotik !== '-');
   const petaAntibiotik = new Map();
@@ -2197,7 +2207,6 @@ function hitungStatistikRuangan(namaRuang) {
     ekstrakKeteranganKrs(i).toLowerCase().includes('meninggal')
   );
 
-  const listNyeriAwal = dataWindow12.filter(i => isTercentang(i.c_nyeri_awal));
   const listNyeriUlang = dataWindow12.filter(i => isTercentang(i.c_nyeri_ulang));
 
   const listOperasi = dataWindow12.filter(i => isTercentang(i.c_operasi));
@@ -2256,6 +2265,12 @@ function hitungStatistikRuangan(namaRuang) {
 
   document.getElementById('statBaruDischarge').textContent = listBaruDischarge.length;
 
+  const statJatuhAwalEl = document.getElementById('statJatuhAwal');
+  if (statJatuhAwalEl) statJatuhAwalEl.textContent = listJatuhAwal.length;
+
+  document.getElementById('statNyeriAwal').textContent = listNyeriAwal.length;
+  document.getElementById('statNyeriUlang').textContent = listNyeriUlang.length;
+
   document.getElementById('statAntibiotik').textContent = listAntibiotik.length;
   document.getElementById('subAntibiotik').textContent = `Antibiotik: ${formatRingkasanPeta(petaAntibiotik)}`;
 
@@ -2263,8 +2278,6 @@ function hitungStatistikRuangan(namaRuang) {
   document.getElementById('subTransfusi').textContent = `Jenis: ${formatRingkasanPeta(petaTransfusi)}`;
 
   document.getElementById('statKrsMeninggal').textContent = listKrsMeninggal.length;
-  document.getElementById('statNyeriAwal').textContent = listNyeriAwal.length;
-  document.getElementById('statNyeriUlang').textContent = listNyeriUlang.length;
 
   const statOperasiEl = document.getElementById('statOperasi');
   const subOperasiEl = document.getElementById('subOperasi');
@@ -2370,6 +2383,16 @@ function tampilkanDetailStatistik(kategori) {
       list = sumber.filter(i => String(i.mrs || '').startsWith('Baru') && isTercentang(i.c_discharge));
       formatterExtra = item => `Asal: ${ekstrakAsalPasienBaru(item)}`;
       break;
+    case 'jatuh_awal':
+      judul = "Asesmen Awal Jatuh (Pasien Baru)";
+      list = sumber.filter(i => String(i.mrs || '').startsWith('Baru') && isTercentang(i.c_jatuh_awal));
+      formatterExtra = item => `Asal: ${ekstrakAsalPasienBaru(item)}`;
+      break;
+    case 'nyeri_awal':
+      judul = "Asesmen Awal Nyeri (Pasien Baru)";
+      list = sumber.filter(i => String(i.mrs || '').startsWith('Baru') && isTercentang(i.c_nyeri_awal));
+      formatterExtra = item => `Asal: ${ekstrakAsalPasienBaru(item)}`;
+      break;
     case 'antibiotik':
       judul = "Pasien Mendapatkan Antibiotik";
       list = sumber.filter(i => i.antibiotik && i.antibiotik !== '-');
@@ -2387,10 +2410,6 @@ function tampilkanDetailStatistik(kategori) {
       judul = "Pasien KRS Meninggal";
       list = sumberKrs.filter(i => ekstrakKeteranganKrs(i).toLowerCase().includes('meninggal'));
       formatterExtra = item => `Keterangan: ${ekstrakKeteranganKrs(item)}`;
-      break;
-    case 'nyeri_awal':
-      judul = "Asesmen Awal Nyeri";
-      list = sumber.filter(i => isTercentang(i.c_nyeri_awal));
       break;
     case 'nyeri_ulang':
       judul = "Asesmen Ulang Nyeri";
