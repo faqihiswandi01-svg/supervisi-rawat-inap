@@ -865,6 +865,8 @@ function toggleMrsInput() {
     menitMrs.value = '';
     document.querySelectorAll('input[name="asalRuangan"]').forEach(r => r.checked = false);
     document.getElementById('checkDischargePlanning').checked = false;
+    setCheckboxByValue('jatuh', 'Asesmen awal', false);
+    setCheckboxByValue('nyeri', 'Asesmen awal', false);
     toggleAsalRuanganLainnya();
   }
 }
@@ -1199,6 +1201,9 @@ document.getElementById('supervisiForm').addEventListener('submit', function (e)
     ? '✓'
     : '-';
 
+  const jatuhAwalVal = (isPasienBaru && cekTerpilih('jatuh', 'Asesmen awal')) ? '✓' : '-';
+  const nyeriAwalVal = (isPasienBaru && cekTerpilih('nyeri', 'Asesmen awal')) ? '✓' : '-';
+
   const editIdxRaw = document.getElementById('editIndex').value;
   const editIdx = editIdxRaw !== "" ? Number(editIdxRaw) : -1;
   const isEditing = editIdx >= 0 && Boolean(dataSupervisi[editIdx]);
@@ -1225,12 +1230,12 @@ document.getElementById('supervisiForm').addEventListener('submit', function (e)
     ketergantungan: document.querySelector('input[name="ketergantungan"]:checked').value,
     terpasangInfus: terpasangInfusVal,
     antibiotik: antibiotikVal,
-    c_jatuh_awal: cekTerpilih('jatuh', 'Asesmen awal') ? '✓' : '-',
+    c_jatuh_awal: jatuhAwalVal,
     c_jatuh_ulang: cekTerpilih('jatuh', 'Asesmen ulang') ? '✓' : '-',
     c_jatuh_kie: cekTerpilih('jatuh', 'KIE') ? '✓' : '-',
     c_jatuh_tidak_resiko: cekTerpilih('jatuh', 'Tidak Resiko') ? '✓' : '-',
     c_jatuh_gelang: nilaiGelang,
-    c_nyeri_awal: cekTerpilih('nyeri', 'Asesmen awal') ? '✓' : '-',
+    c_nyeri_awal: nyeriAwalVal,
     c_nyeri_ulang: cekTerpilih('nyeri', 'Asesmen ulang') ? '✓' : '-',
     c_nyeri_kie: cekTerpilih('nyeri', 'KIE') ? '✓' : '-',
     c_id_injeksi: cekTerpilih('identifikasi', 'Injeksi') ? '✓' : '-',
@@ -1790,6 +1795,8 @@ function editData(index) {
     }
 
     document.getElementById('checkDischargePlanning').checked = isTercentang(item.c_discharge);
+    setCheckboxByValue('jatuh', 'Asesmen awal', isTercentang(item.c_jatuh_awal));
+    setCheckboxByValue('nyeri', 'Asesmen awal', isTercentang(item.c_nyeri_awal));
   } else {
     document.getElementById('checkPasienBaru').checked = false;
     toggleMrsInput();
@@ -1832,7 +1839,6 @@ function editData(index) {
     toggleKrsInput();
   }
 
-  setCheckboxByValue('jatuh', 'Asesmen awal', isTercentang(item.c_jatuh_awal));
   setCheckboxByValue('jatuh', 'Asesmen ulang', isTercentang(item.c_jatuh_ulang));
   setCheckboxByValue('jatuh', 'KIE', isTercentang(item.c_jatuh_kie));
   setCheckboxByValue('jatuh', 'Tidak Resiko', isTercentang(item.c_jatuh_tidak_resiko));
@@ -1849,7 +1855,6 @@ function editData(index) {
     toggleGelangKuning();
   }
 
-  setCheckboxByValue('nyeri', 'Asesmen awal', isTercentang(item.c_nyeri_awal));
   setCheckboxByValue('nyeri', 'Asesmen ulang', isTercentang(item.c_nyeri_ulang));
   setCheckboxByValue('nyeri', 'KIE', isTercentang(item.c_nyeri_kie));
 
@@ -2185,8 +2190,6 @@ function hitungStatistikRuangan(namaRuang) {
   });
 
   const listBaruDischarge = listPasienBaru.filter(i => isTercentang(i.c_discharge));
-  const listJatuhAwal = listPasienBaru.filter(i => isTercentang(i.c_jatuh_awal));
-  const listNyeriAwal = listPasienBaru.filter(i => isTercentang(i.c_nyeri_awal));
 
   const listAntibiotik = dataWindow12.filter(i => i.antibiotik && i.antibiotik !== '-');
   const petaAntibiotik = new Map();
@@ -2207,6 +2210,7 @@ function hitungStatistikRuangan(namaRuang) {
     ekstrakKeteranganKrs(i).toLowerCase().includes('meninggal')
   );
 
+  const listNyeriAwal = dataWindow12.filter(i => isTercentang(i.c_nyeri_awal));
   const listNyeriUlang = dataWindow12.filter(i => isTercentang(i.c_nyeri_ulang));
 
   const listOperasi = dataWindow12.filter(i => isTercentang(i.c_operasi));
@@ -2265,12 +2269,6 @@ function hitungStatistikRuangan(namaRuang) {
 
   document.getElementById('statBaruDischarge').textContent = listBaruDischarge.length;
 
-  const statJatuhAwalEl = document.getElementById('statJatuhAwal');
-  if (statJatuhAwalEl) statJatuhAwalEl.textContent = listJatuhAwal.length;
-
-  document.getElementById('statNyeriAwal').textContent = listNyeriAwal.length;
-  document.getElementById('statNyeriUlang').textContent = listNyeriUlang.length;
-
   document.getElementById('statAntibiotik').textContent = listAntibiotik.length;
   document.getElementById('subAntibiotik').textContent = `Antibiotik: ${formatRingkasanPeta(petaAntibiotik)}`;
 
@@ -2278,6 +2276,8 @@ function hitungStatistikRuangan(namaRuang) {
   document.getElementById('subTransfusi').textContent = `Jenis: ${formatRingkasanPeta(petaTransfusi)}`;
 
   document.getElementById('statKrsMeninggal').textContent = listKrsMeninggal.length;
+  document.getElementById('statNyeriAwal').textContent = listNyeriAwal.length;
+  document.getElementById('statNyeriUlang').textContent = listNyeriUlang.length;
 
   const statOperasiEl = document.getElementById('statOperasi');
   const subOperasiEl = document.getElementById('subOperasi');
@@ -2383,16 +2383,6 @@ function tampilkanDetailStatistik(kategori) {
       list = sumber.filter(i => String(i.mrs || '').startsWith('Baru') && isTercentang(i.c_discharge));
       formatterExtra = item => `Asal: ${ekstrakAsalPasienBaru(item)}`;
       break;
-    case 'jatuh_awal':
-      judul = "Asesmen Awal Jatuh (Pasien Baru)";
-      list = sumber.filter(i => String(i.mrs || '').startsWith('Baru') && isTercentang(i.c_jatuh_awal));
-      formatterExtra = item => `Asal: ${ekstrakAsalPasienBaru(item)}`;
-      break;
-    case 'nyeri_awal':
-      judul = "Asesmen Awal Nyeri (Pasien Baru)";
-      list = sumber.filter(i => String(i.mrs || '').startsWith('Baru') && isTercentang(i.c_nyeri_awal));
-      formatterExtra = item => `Asal: ${ekstrakAsalPasienBaru(item)}`;
-      break;
     case 'antibiotik':
       judul = "Pasien Mendapatkan Antibiotik";
       list = sumber.filter(i => i.antibiotik && i.antibiotik !== '-');
@@ -2410,6 +2400,10 @@ function tampilkanDetailStatistik(kategori) {
       judul = "Pasien KRS Meninggal";
       list = sumberKrs.filter(i => ekstrakKeteranganKrs(i).toLowerCase().includes('meninggal'));
       formatterExtra = item => `Keterangan: ${ekstrakKeteranganKrs(item)}`;
+      break;
+    case 'nyeri_awal':
+      judul = "Asesmen Awal Nyeri";
+      list = sumber.filter(i => isTercentang(i.c_nyeri_awal));
       break;
     case 'nyeri_ulang':
       judul = "Asesmen Ulang Nyeri";
