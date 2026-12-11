@@ -184,9 +184,17 @@
             </div>
 
             <div style="margin-top: 12px;">
-              <label style="font-weight: normal; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
-                <input type="checkbox" id="checkDischargePlanning"> Discharge Planning
-              </label>
+              <div class="checkbox-group" style="gap: 12px; flex-wrap: wrap;">
+                <label style="font-weight: normal; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                  <input type="checkbox" id="checkDischargePlanning"> Discharge Planning
+                </label>
+                <label style="font-weight: normal; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                  <input type="checkbox" name="jatuh" value="Asesmen awal"> Asesmen awal jatuh
+                </label>
+                <label style="font-weight: normal; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                  <input type="checkbox" name="nyeri" value="Asesmen awal"> Asesmen awal nyeri
+                </label>
+              </div>
             </div>
           </div>
         </div>
@@ -237,7 +245,6 @@
       <div class="form-group">
         <label>Upaya Pencegahan Jatuh:</label>
         <div class="checkbox-group">
-          <label><input type="checkbox" name="jatuh" value="Asesmen awal"> Asesmen awal</label>
           <label><input type="checkbox" name="jatuh" value="Asesmen ulang"> Asesmen ulang</label>
           <label><input type="checkbox" name="jatuh" value="KIE"> KIE</label>
           <label><input type="checkbox" name="jatuh" value="Tidak Resiko"> Tidak Resiko</label>
@@ -256,7 +263,6 @@
       <div class="form-group">
         <label>Manajemen Nyeri:</label>
         <div class="checkbox-group">
-          <label><input type="checkbox" name="nyeri" value="Asesmen awal"> Asesmen awal</label>
           <label><input type="checkbox" name="nyeri" value="Asesmen ulang"> Asesmen ulang</label>
           <label><input type="checkbox" name="nyeri" value="KIE"> KIE</label>
         </div>
@@ -460,16 +466,6 @@
         <p class="stat-value" id="statBaruDischarge">0</p>
         <div class="stat-sub">Pasien baru terceklis Discharge Planning</div>
       </div>
-      <div class="stat-card clickable" onclick="tampilkanDetailStatistik('jatuh_awal')">
-        <h4>Asesmen Awal Jatuh (Pasien Baru)</h4>
-        <p class="stat-value" id="statJatuhAwal">0</p>
-        <div class="stat-sub">Pasien baru terceklis Jatuh: Asesmen awal</div>
-      </div>
-      <div class="stat-card clickable" onclick="tampilkanDetailStatistik('nyeri_awal')">
-        <h4>Asesmen Awal Nyeri (Pasien Baru)</h4>
-        <p class="stat-value" id="statNyeriAwal">0</p>
-        <div class="stat-sub">Pasien baru terceklis Nyeri: Asesmen awal</div>
-      </div>
       <div class="stat-card clickable" onclick="tampilkanDetailStatistik('antibiotik')">
         <h4>Pasien Antibiotik</h4>
         <p class="stat-value" id="statAntibiotik">0</p>
@@ -484,6 +480,11 @@
         <h4>Pasien KRS Meninggal</h4>
         <p class="stat-value" id="statKrsMeninggal">0</p>
         <div class="stat-sub">Pulang dengan keterangan Meninggal</div>
+      </div>
+      <div class="stat-card clickable" onclick="tampilkanDetailStatistik('nyeri_awal')">
+        <h4>Asesmen Awal Nyeri</h4>
+        <p class="stat-value" id="statNyeriAwal">0</p>
+        <div class="stat-sub">Terceklis Nyeri: Asesmen awal</div>
       </div>
       <div class="stat-card clickable" onclick="tampilkanDetailStatistik('nyeri_ulang')">
         <h4>Asesmen Ulang Nyeri</h4>
