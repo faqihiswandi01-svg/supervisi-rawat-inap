@@ -2066,13 +2066,11 @@ function masukWindow12Ke12(item, statTglIso) {
   const waktuKrs = ekstrakWaktuKrsKeMenit(item);
   const waktuSup = ekstrakWaktuSupervisiKeMenit(item);
 
-  const cocokMrs = waktuMrs !== null && waktuMrs >= awal && waktuMrs <= akhir;
-  const cocokKrs = waktuKrs !== null && waktuKrs >= awal && waktuKrs <= akhir;
-  const cocokSup = waktuSup !== null && waktuSup >= awal && waktuSup <= akhir;
-  const tglDipilihFormatted = formatTanggalDDMMYYYY(statTglIso);
-  const cocokTglPersis = item.tglSupervisi === tglDipilihFormatted;
+  const cocokMrs = waktuMrs !== null && waktuMrs > awal && waktuMrs <= akhir;
+  const cocokKrs = waktuKrs !== null && waktuKrs > awal && waktuKrs <= akhir;
+  const cocokSup = waktuSup !== null && waktuSup > awal && waktuSup <= akhir;
 
-  return cocokMrs || cocokKrs || cocokSup || cocokTglPersis;
+  return cocokMrs || cocokKrs || cocokSup;
 }
 
 function kunciUnikPasien(item) {
