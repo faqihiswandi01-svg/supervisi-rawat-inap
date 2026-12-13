@@ -184,17 +184,9 @@
             </div>
 
             <div style="margin-top: 12px;">
-              <div class="checkbox-group" style="gap: 12px; flex-wrap: wrap;">
-                <label style="font-weight: normal; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
-                  <input type="checkbox" id="checkDischargePlanning"> Discharge Planning
-                </label>
-                <label style="font-weight: normal; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
-                  <input type="checkbox" name="jatuh" value="Asesmen awal"> Asesmen awal jatuh
-                </label>
-                <label style="font-weight: normal; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
-                  <input type="checkbox" name="nyeri" value="Asesmen awal"> Asesmen awal nyeri
-                </label>
-              </div>
+              <label style="font-weight: normal; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                <input type="checkbox" id="checkDischargePlanning"> Discharge Planning
+              </label>
             </div>
           </div>
         </div>
@@ -245,6 +237,7 @@
       <div class="form-group">
         <label>Upaya Pencegahan Jatuh:</label>
         <div class="checkbox-group">
+          <label><input type="checkbox" name="jatuh" value="Asesmen awal"> Asesmen awal</label>
           <label><input type="checkbox" name="jatuh" value="Asesmen ulang"> Asesmen ulang</label>
           <label><input type="checkbox" name="jatuh" value="KIE"> KIE</label>
           <label><input type="checkbox" name="jatuh" value="Tidak Resiko"> Tidak Resiko</label>
@@ -263,6 +256,7 @@
       <div class="form-group">
         <label>Manajemen Nyeri:</label>
         <div class="checkbox-group">
+          <label><input type="checkbox" name="nyeri" value="Asesmen awal"> Asesmen awal</label>
           <label><input type="checkbox" name="nyeri" value="Asesmen ulang"> Asesmen ulang</label>
           <label><input type="checkbox" name="nyeri" value="KIE"> KIE</label>
         </div>
@@ -377,11 +371,11 @@
     </form>
   </div>
 
-  <!-- PANEL FILTER STATISTIK, RIWAYAT & EDIT -->
+  <!-- FILTER RIWAYAT & STATISTIK -->
   <div id="filterRiwayatBox" style="display: none; margin-bottom: 15px; background: #e9ecef; padding: 12px; border-radius: 4px; flex-wrap: wrap; gap: 15px; align-items: center;">
     <div>
       <label for="filterRuangan" style="font-size: 13px; margin-bottom: 3px;">Pilih Ruangan:</label>
-      <select id="filterRuangan" onchange="if (tampilkanStatistikDiRiwayat) perbaruiStatistikDariFilterRiwayat(); TampilkanTabelRekap();" style="padding: 6px; border: 1px solid #ccc; border-radius: 4px;">
+      <select id="filterRuangan" onchange="if (typeof tampilkanStatistikDiRiwayat !== 'undefined' && tampilkanStatistikDiRiwayat) perbaruiStatistikDariFilterRiwayat(); TampilkanTabelRekap();" style="padding: 6px; border: 1px solid #ccc; border-radius: 4px;">
         <option value="Semua">Semua Ruangan</option>
         <option value="Tulip">Ruang Tulip</option>
         <option value="Teratai">Ruang Teratai</option>
@@ -389,7 +383,7 @@
     </div>
     <div>
       <label for="filterTanggal" style="font-size: 13px; margin-bottom: 3px;">Pilih Tanggal:</label>
-      <input type="date" id="filterTanggal" onchange="if (tampilkanStatistikDiRiwayat) perbaruiStatistikDariFilterRiwayat(); TampilkanTabelRekap();" style="padding: 5px; border: 1px solid #ccc; border-radius: 4px;">
+      <input type="date" id="filterTanggal" onchange="if (typeof tampilkanStatistikDiRiwayat !== 'undefined' && tampilkanStatistikDiRiwayat) perbaruiStatistikDariFilterRiwayat(); TampilkanTabelRekap();" style="padding: 5px; border: 1px solid #ccc; border-radius: 4px;">
     </div>
     <div style="align-self: flex-end; display: flex; gap: 8px; flex-wrap: wrap;">
       <button type="button" class="btn-sm" onclick="toggleStatistikDiRiwayat()" style="background-color: #0284c7;">Tampilkan Statistik</button>
@@ -401,8 +395,11 @@
   <!-- HALAMAN STATISTIK -->
   <div id="sectionStatistik" style="display: none;">
     <div class="section-title" id="titleStatistikRuang">Statistik Ruangan</div>
-    <div style="margin-bottom: 12px; font-size: 12px; color: #334155;">
-      <span id="infoRentangStatistik"></span>
+    <div style="margin-bottom: 15px; background: #e9ecef; padding: 10px; border-radius: 4px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+      <label for="statFilterTanggal" style="font-size: 13px; margin: 0;">Tanggal Acuan Statistik:</label>
+      <input type="date" id="statFilterTanggal" onchange="hitungStatistikRuangan(statistikRuanganTarget)" style="padding: 5px; border: 1px solid #ccc; border-radius: 4px; width: auto;">
+      <button type="button" class="btn-sm" onclick="resetStatFilterTanggal()" style="background-color: #6c757d;">Semua Tanggal</button>
+      <span id="infoRentangStatistik" style="font-size: 12px; color: #334155;"></span>
     </div>
 
     <!-- Ketergantungan & Total Pasien (Window 12.00 H-1 s/d 12.00 Hari Ini) -->
@@ -432,32 +429,32 @@
     <!-- Poin Statistik Rentang Jam 12.00 - 12.00 -->
     <div class="stats-container">
       <div class="stat-card clickable" onclick="tampilkanDetailStatistik('pasien_baru')">
-        <h4>Total Pasien Baru</h4>
+        <h4>1. Total Pasien Baru</h4>
         <p class="stat-value" id="statPasienBaru">0</p>
         <div class="stat-sub" id="subPasienBaru">Asal: -</div>
       </div>
       <div class="stat-card clickable" onclick="tampilkanDetailStatistik('pasien_krs')">
-        <h4>Total Pasien KRS</h4>
+        <h4>2. Total Pasien KRS</h4>
         <p class="stat-value" id="statPasienKrs">0</p>
         <div class="stat-sub" id="subPasienKrs">Keterangan: -</div>
       </div>
       <div class="stat-card clickable" onclick="tampilkanDetailStatistik('gelang_kuning')">
-        <h4>Terpasang Gelang Kuning</h4>
+        <h4>3. Terpasang Gelang Kuning</h4>
         <p class="stat-value" id="statGelangKuning">0</p>
         <div class="stat-sub">Tercentang Gelang kuning</div>
       </div>
       <div class="stat-card clickable" onclick="tampilkanDetailStatistik('krs_gelang_kuning')">
-        <h4>KRS Masih Gelang Kuning</h4>
+        <h4>4. KRS Masih Gelang Kuning</h4>
         <p class="stat-value" id="statKrsGelangKuning">0</p>
         <div class="stat-sub">Pulang &amp; masih gelang kuning</div>
       </div>
       <div class="stat-card clickable" onclick="tampilkanDetailStatistik('tindakan_dc')">
-        <h4>Pemasangan DC</h4>
+        <h4>5. Pemasangan DC</h4>
         <p class="stat-value" id="statTindakanDc">0</p>
         <div class="stat-sub" id="subTindakanDc">Petugas: -</div>
       </div>
       <div class="stat-card clickable" onclick="tampilkanDetailStatistik('tindakan_ekg')">
-        <h4>Tindakan EKG</h4>
+        <h4>6. Tindakan EKG</h4>
         <p class="stat-value" id="statTindakanEkg">0</p>
         <div class="stat-sub" id="subTindakanEkg">Petugas: -</div>
       </div>
@@ -465,11 +462,6 @@
         <h4>Pasien Baru &amp; Discharge</h4>
         <p class="stat-value" id="statBaruDischarge">0</p>
         <div class="stat-sub">Pasien baru terceklis Discharge Planning</div>
-      </div>
-      <div class="stat-card clickable" onclick="tampilkanDetailStatistik('jatuh_awal')">
-        <h4>Asesmen Awal Jatuh</h4>
-        <p class="stat-value" id="statJatuhAwal">0</p>
-        <div class="stat-sub">Terceklis Jatuh: Asesmen awal</div>
       </div>
       <div class="stat-card clickable" onclick="tampilkanDetailStatistik('antibiotik')">
         <h4>Pasien Antibiotik</h4>
@@ -601,7 +593,7 @@
       <div class="form-group">
         <label>Keterangan KRS:</label>
         <div class="checkbox-group">
-          <label><input type="radio" name="modalKetKrs" value="KRS Sembuh" onchange="toggleModalKrsLainnya()" required> KRS Sembuh</label>
+          <label><input type="radio" name="modalKetKrs" value="KRS Sembuh" onchange="toggleModalKrsLainnya()"> KRS Sembuh</label>
           <label><input type="radio" name="modalKetKrs" value="Rujuk Ke Faskes Lain" onchange="toggleModalKrsLainnya()"> Rujuk Ke Faskes Lain</label>
           <label><input type="radio" name="modalKetKrs" value="Atas Permintaan Sendiri" onchange="toggleModalKrsLainnya()"> Atas Permintaan Sendiri</label>
           <label><input type="radio" name="modalKetKrs" value="Meninggal" onchange="toggleModalKrsLainnya()"> Meninggal</label>
