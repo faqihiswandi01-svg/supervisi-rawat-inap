@@ -41,7 +41,7 @@
       <button type="submit" class="btn-primary-full">Masuk Aplikasi</button>
     </form>
 
-    <!-- Form Buat Akun Baru -->
+    <!-- Form Buat Akun Baru (Nama Petugas + ID + Password) -->
     <form id="daftarForm" style="display: none;">
       <div class="form-group text-left">
         <label for="daftarNama">Nama Lengkap Petugas</label>
@@ -58,7 +58,7 @@
       <button type="submit" class="btn-primary-full">Daftar Akun</button>
     </form>
 
-    <!-- Form Ganti Password -->
+    <!-- Form Ganti Password (ID + Password Lama + Password Baru) -->
     <form id="gantiPasswordForm" style="display: none;">
       <div class="form-group text-left">
         <label for="gantiId">ID Petugas</label>
@@ -301,6 +301,7 @@
       <div class="form-card">
         <div class="section-title"><span class="step-badge">3</span> Identifikasi, Asuhan Keperawatan &amp; Tindakan Khusus</div>
 
+        <!-- CEKLIS TERPASANG INFUS DI ATAS IDENTIFIKASI -->
         <div class="form-group">
           <div class="checkbox-group">
             <label class="chip-check"><input type="checkbox" id="checkTerpasangInfus" onchange="toggleInfusInput()"> <span>Terpasang infus</span></label>
@@ -311,6 +312,7 @@
           </div>
         </div>
 
+        <!-- POIN IDENTIFIKASI + CEKLIS ANTIBIOTIK & DETAIL TRANSFUSI -->
         <div class="form-group">
           <label>Identifikasi Tindakan &amp; Terapi:</label>
           <div class="checkbox-group">
@@ -435,29 +437,31 @@
       <span id="infoRentangStatistik"></span>
     </div>
 
+    <!-- Ketergantungan & Total Pasien (Window 12.00 H-1 s/d 12.00 Hari Ini) -->
     <div class="stats-container">
       <div class="stat-card accent-teal clickable" onclick="tampilkanDetailStatistik('total_pasien')">
         <h4>Total Pasien</h4>
         <p class="stat-value" id="statTotalPasien">0</p>
-        <div class="stat-sub">Klik untuk rincian pasien</div>
+        <div class="stat-sub">Klik untuk lihat Nama, Usia, No. RM</div>
       </div>
       <div class="stat-card accent-emerald clickable" onclick="tampilkanDetailStatistik('minimal')">
         <h4>Ketergantungan Minimal</h4>
         <p class="stat-value" id="statTotalMinimal">0</p>
-        <div class="stat-sub">Klik untuk rincian pasien</div>
+        <div class="stat-sub">Klik untuk lihat Nama, Usia, No. RM</div>
       </div>
       <div class="stat-card accent-amber clickable" onclick="tampilkanDetailStatistik('parsial')">
         <h4>Ketergantungan Parsial</h4>
         <p class="stat-value" id="statTotalParsial">0</p>
-        <div class="stat-sub">Klik untuk rincian pasien</div>
+        <div class="stat-sub">Klik untuk lihat Nama, Usia, No. RM</div>
       </div>
       <div class="stat-card accent-rose clickable" onclick="tampilkanDetailStatistik('total')">
         <h4>Ketergantungan Total</h4>
         <p class="stat-value" id="statTotalTotal">0</p>
-        <div class="stat-sub">Klik untuk rincian pasien</div>
+        <div class="stat-sub">Klik untuk lihat Nama, Usia, No. RM</div>
       </div>
     </div>
 
+    <!-- Poin Statistik Rentang Jam 12.00 - 12.00 -->
     <div class="stats-container">
       <div class="stat-card clickable" onclick="tampilkanDetailStatistik('pasien_baru')">
         <h4>Total Pasien Baru</h4>
@@ -541,7 +545,8 @@
       </div>
     </div>
 
-    <div class="section-title">Dokter yang Sedang Merawat (Sesuai Tanggal Terpilih)</div>
+    <!-- Poin 7: Dokter yang Sedang Merawat Pada Tanggal Terpilih -->
+    <div class="section-title">7. Dokter yang Sedang Merawat (Sesuai Tanggal Terpilih)</div>
     <div id="daftarDokterMerawat" class="dokter-grid"></div>
   </div>
 
