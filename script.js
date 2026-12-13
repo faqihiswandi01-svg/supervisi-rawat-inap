@@ -17,13 +17,13 @@ const daftarDokter = [
   "dr. YENI AMALIA, Sp. A, M. Biomed", "dr. TOMMY NUGROHO WIRAWAN, Sp. A", "dr. SRI FAUZIYAH, Sp. A, BIOMED",
   "dr. TULUS SAMPURNO, Sp. A", "dr. H. GATOET ISMANOE, Sp. PD (K), KPTI, FINASIM",
   "dr. HRM. HARDADI AIRLANGGA, Sp. PD", "dr. DIDI CANDRADIKUSUMA, Sp. PD (K), KPTI",
-  "dr. ZORAIDA DWI WAHYUNI, Sp. PD", "dr. ABDURACHMAN OMAR BAABDULLAH, Sp. pd", "dr. EMERALD MUHAMMAD, Sp.An-Ti",
+  "dr. ZORAIDA DWI WAHYUNI, Sp. PD", "dr. ABDURACHMAN OMAR BAABDULLAH, Sp. PD", "dr. EMERALD MUHAMMAD, Sp.An-Ti",
   "dr. IIN NOOR CHOZIN, Sp. P (K)", "dr. SILVY AMALIA FALYANI, M.Biomed., Sp. P",
   "dr. AHMAD THOHIR, Sp. M", "dr. CHOLID TRI TJAHYONO, Sp. JP (K), M. Kes, FIHA (K)",
   "dr. ATHAYA FEBRIANTYO PURNOMO, MSc, Sp. U", "dr. SASI PURWATI, Sp. KK", "dr. UNUNDYA TRIJAYANTI, Sp. KK",
   "dr. DHANTI ERMA WIDIASI, Sp. Rad", "dr. LIANA KARLINASARI, Sp. Rad, Subsp. O.B.K",
   "dr. DIAN SUPRODJO, Sp. T.H.T.B.K.L", "dr. SHINTA KUSUMAWATI, Sp. S", "dr. FATHIA ANNIS PRAMESTI, Sp. S",
-  "dr. ANICA HADI, Sp. S", "dr. ARIE ZAINUL FATONI, Sp. An. KIC", "dr. MOKHAMAD DZULFIKAR ZAKI, Sp. An-TI, Med. KlIN",
+  "dr. ANICA HADI, Sp. S", "dr. ARIE ZAINUL FATONI, Sp. An. KIC", "dr. MOKHAMAD DZULFIKAR ZAKI, Sp. An-TI, Med. Klin",
   "dr. ADAM IRSYADDRA, Sp. OT", "dr. ARIS ROSYIDAH, Sp. PA, M. Biomed", "dr. CITRA DESTYA RAMHA PUTRI, Sp. MK",
   "dr. YUDI SISWANTO, MSc. M. Ked. Klin, Sp. BP. RE", "dr. FEBRIA RIKE ERLIANA, Sp. K. J", "dr. RANGGA PRAGASTA SS, Sp. AND"
 ];
@@ -42,6 +42,21 @@ let konteksStatistikTerakhir = {
   listPasienKrs: [],
   dokterPasienMap: new Map()
 };
+
+function escapeHtml(teks) {
+  return String(teks ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function setRequiredGroup(name, isRequired) {
+  document.querySelectorAll(`input[name="${name}"]`).forEach(el => {
+    el.required = Boolean(isRequired);
+  });
+}
 
 function kirimKeServer(payloadObj) {
   return fetch(WEB_APP_URL, {
@@ -259,6 +274,7 @@ function normalisasiRecordSupervisi(raw) {
 }
 
 function muatDataAwal() {
+  if (!namaPerawatAktif) return Promise.resolve();
   const urlDenganCacheBuster = `${WEB_APP_URL}?semua=1&t=${Date.now()}`;
   return fetch(urlDenganCacheBuster)
     .then(res => {
@@ -515,7 +531,6 @@ function isiOtomatisDariNoRm(noRmInput) {
   TampilkanTabelRekap();
 }
 
-// Login diverifikasi di server tanpa menyimpan daftar password di browser
 document.getElementById('loginForm').addEventListener('submit', function(e) {
   e.preventDefault();
   const idInput = document.getElementById('inputIdLogin').value.trim();
@@ -547,7 +562,6 @@ document.getElementById('loginForm').addEventListener('submit', function(e) {
   });
 });
 
-// Buat Akun Baru (Nama Petugas, ID, Password)
 document.getElementById('daftarForm').addEventListener('submit', function(e) {
   e.preventDefault();
   const nama = document.getElementById('daftarNama').value.trim();
@@ -581,7 +595,6 @@ document.getElementById('daftarForm').addEventListener('submit', function(e) {
   });
 });
 
-// Ganti Password (ID, Password Lama, Password Baru)
 document.getElementById('gantiPasswordForm').addEventListener('submit', function(e) {
   e.preventDefault();
   const idInput = document.getElementById('gantiId').value.trim();
@@ -616,6 +629,8 @@ document.getElementById('gantiPasswordForm').addEventListener('submit', function
 function logoutPerawat() {
   if (confirm("Keluar dari akun petugas?")) {
     namaPerawatAktif = "";
+    dataSupervisi = [];
+    document.querySelector('#tabelRekap tbody').innerHTML = '';
     document.getElementById('infoPetugas').textContent = "Petugas: -";
     document.getElementById('loginForm').reset();
     switchAuthMode('login');
@@ -759,7 +774,7 @@ function resetStatFilterTanggal() {
 
 function updatePilihanKamar() {
   const selectRuang = document.getElementById('ruang');
-  selectRuang.innerHTML = `<option value="">-- Pilih Kamar ${ruanganAktif} --</option>`;
+  selectRuang.innerHTML = `<option value="">-- Pilih Kamar ${escapeHtml(ruanganAktif)} --</option>`;
 
   if (ruanganAktif === "Teratai") {
     const kamarTeratai = [
@@ -858,7 +873,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   updatePilihanKamar();
   isiOpsiWaktu();
-  muatDataAwal();
 
   const datalist = document.getElementById('datalistDokter');
   daftarDokter.forEach(nama => {
@@ -896,6 +910,7 @@ function toggleMrsInput() {
     tglMrs.required = true;
     jamMrs.required = true;
     menitMrs.required = true;
+    setRequiredGroup('asalRuangan', true);
 
     if (!tglMrs.value) {
       const now = new Date();
@@ -909,6 +924,7 @@ function toggleMrsInput() {
     tglMrs.required = false;
     jamMrs.required = false;
     menitMrs.required = false;
+    setRequiredGroup('asalRuangan', false);
     tglMrs.value = '';
     jamMrs.value = '';
     menitMrs.value = '';
@@ -987,12 +1003,14 @@ function toggleKrsInput() {
     tglPulang.required = true;
     jamPulang.required = true;
     menitPulang.required = true;
+    setRequiredGroup('keteranganKrs', true);
     toggleKrsRuanganLainnya();
   } else {
     krsPulangBox.style.display = 'none';
     tglPulang.required = false;
     jamPulang.required = false;
     menitPulang.required = false;
+    setRequiredGroup('keteranganKrs', false);
     tglPulang.value = '';
     jamPulang.value = '';
     menitPulang.value = '';
@@ -1116,6 +1134,7 @@ function toggleTirahBaringInput() {
   if (box) {
     box.style.display = isChecked ? 'block' : 'none';
   }
+  setRequiredGroup('dekubitusTirahBaring', isChecked);
   if (!isChecked) {
     document.querySelectorAll('input[name="dekubitusTirahBaring"]').forEach(r => r.checked = false);
   }
@@ -1382,53 +1401,53 @@ function TampilkanTabelRekap() {
       const row = tbody.insertRow();
       row.innerHTML = `
         <td>${no++}</td>
-        <td>${item.ruangan}</td>
-        <td>${item.tglSupervisi}</td>
-        <td>${item.noRm}</td>
-        <td>${item.namaPasien}</td>
-        <td>${item.umur}</td>
-        <td>${item.diagnosa}</td>
-        <td>${item.penjamin}</td>
-        <td>${item.kamar}</td>
-        <td>${item.dpjpUtama}</td>
-        <td>${rawatBersamaTeks}</td>
-        <td>${item.mrs}</td>
-        <td>${item.krs}</td>
-        <td>${item.ketergantungan}</td>
-        <td>${item.terpasangInfus || '-'}</td>
-        <td>${item.antibiotik || '-'}</td>
-        <td>${normalisasiChecklistItem(item.c_jatuh_awal)}</td>
-        <td>${normalisasiChecklistItem(item.c_jatuh_ulang)}</td>
-        <td>${normalisasiChecklistItem(item.c_jatuh_kie)}</td>
-        <td>${normalisasiChecklistItem(item.c_jatuh_tidak_resiko)}</td>
-        <td>${normalisasiChecklistItem(item.c_jatuh_gelang)}</td>
-        <td>${normalisasiChecklistItem(item.c_nyeri_awal)}</td>
-        <td>${normalisasiChecklistItem(item.c_nyeri_ulang)}</td>
-        <td>${normalisasiChecklistItem(item.c_nyeri_kie)}</td>
-        <td>${normalisasiChecklistItem(item.c_id_injeksi)}</td>
-        <td>${normalisasiChecklistItem(item.c_id_nutrisi)}</td>
-        <td>${normalisasiChecklistItem(item.c_id_transfusi)}</td>
-        <td>${normalisasiChecklistItem(item.c_id_sampling)}</td>
-        <td>${normalisasiChecklistItem(item.c_id_diagnostik)}</td>
-        <td>${normalisasiChecklistItem(item.c_askep_pengkajian)}</td>
-        <td>${normalisasiChecklistItem(item.c_askep_diagnosa)}</td>
-        <td>${normalisasiChecklistItem(item.c_askep_intervensi)}</td>
-        <td>${normalisasiChecklistItem(item.c_askep_implementasi)}</td>
-        <td>${normalisasiChecklistItem(item.c_askep_evaluasi)}</td>
-        <td>${normalisasiChecklistItem(item.c_discharge)}</td>
-        <td>${normalisasiChecklistItem(item.c_dc)}</td>
-        <td>${normalisasiChecklistItem(item.c_ekg)}</td>
-        <td>${normalisasiChecklistItem(item.c_cemas)}</td>
-        <td>${normalisasiChecklistItem(item.c_operasi)}</td>
-        <td>${normalisasiChecklistItem(item.c_pathway)}</td>
-        <td>${normalisasiChecklistItem(item.c_ews)}</td>
-        <td>${normalisasiChecklistItem(item.c_isk)}</td>
-        <td>${normalisasiChecklistItem(item.c_plebitis)}</td>
-        <td>${normalisasiChecklistItem(item.c_restrain)}</td>
-        <td>${normalisasiChecklistItem(item.c_tirah_baring)}</td>
-        <td>${normalisasiChecklistItem(item.c_kprs)}</td>
-        <td>${item.keterangan}</td>
-        <td>${item.namaPerawat || '-'}</td>
+        <td>${escapeHtml(item.ruangan)}</td>
+        <td>${escapeHtml(item.tglSupervisi)}</td>
+        <td>${escapeHtml(item.noRm)}</td>
+        <td>${escapeHtml(item.namaPasien)}</td>
+        <td>${escapeHtml(item.umur)}</td>
+        <td>${escapeHtml(item.diagnosa)}</td>
+        <td>${escapeHtml(item.penjamin)}</td>
+        <td>${escapeHtml(item.kamar)}</td>
+        <td>${escapeHtml(item.dpjpUtama)}</td>
+        <td>${escapeHtml(rawatBersamaTeks)}</td>
+        <td>${escapeHtml(item.mrs)}</td>
+        <td>${escapeHtml(item.krs)}</td>
+        <td>${escapeHtml(item.ketergantungan)}</td>
+        <td>${escapeHtml(item.terpasangInfus || '-')}</td>
+        <td>${escapeHtml(item.antibiotik || '-')}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_jatuh_awal))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_jatuh_ulang))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_jatuh_kie))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_jatuh_tidak_resiko))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_jatuh_gelang))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_nyeri_awal))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_nyeri_ulang))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_nyeri_kie))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_id_injeksi))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_id_nutrisi))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_id_transfusi))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_id_sampling))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_id_diagnostik))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_askep_pengkajian))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_askep_diagnosa))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_askep_intervensi))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_askep_implementasi))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_askep_evaluasi))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_discharge))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_dc))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_ekg))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_cemas))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_operasi))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_pathway))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_ews))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_isk))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_plebitis))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_restrain))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_tirah_baring))}</td>
+        <td>${escapeHtml(normalisasiChecklistItem(item.c_kprs))}</td>
+        <td>${escapeHtml(item.keterangan)}</td>
+        <td>${escapeHtml(item.namaPerawat || '-')}</td>
         <td>
           ${tombolKrsHtml}
           <button type="button" class="btn-sm" style="background-color:#ffc107; color:#000; margin-bottom:4px;" onclick="editData(${index})">Edit</button>
@@ -1461,13 +1480,44 @@ function bukaModalKrs(index) {
   }
 
   const now = new Date();
-  document.getElementById('modalTglPulang').value = now.toISOString().split('T')[0];
-  jamEl.value = String(now.getHours()).padStart(2, '0');
-  mntEl.value = String(now.getMinutes()).padStart(2, '0');
+  let tglVal = now.toISOString().split('T')[0];
+  let jamVal = String(now.getHours()).padStart(2, '0');
+  let mntVal = String(now.getMinutes()).padStart(2, '0');
+
+  const krsStr = String(item.krs || '');
+  const waktuPulangMatch = krsStr.match(/Sudah Pulang \(([^)]+)\)/);
+  if (waktuPulangMatch) {
+    const bagianPulang = waktuPulangMatch[1].trim();
+    const tglPMatch = bagianPulang.match(/^(\d{2}\/\d{2}\/\d{4})/);
+    if (tglPMatch) {
+      tglVal = parseTanggalKeISO(tglPMatch[1]) || tglVal;
+    }
+    const jamPBM = bagianPulang.match(/pukul (\d{2})\.(\d{2})/);
+    if (jamPBM) {
+      jamVal = jamPBM[1];
+      mntVal = jamPBM[2];
+    }
+  }
+
+  document.getElementById('modalTglPulang').value = tglVal;
+  jamEl.value = jamVal;
+  mntEl.value = mntVal;
 
   document.querySelectorAll('input[name="modalKetKrs"]').forEach(r => r.checked = false);
   document.getElementById('modalInputKrsLain').value = '';
   document.getElementById('modalKrsLainnyaBox').style.display = 'none';
+
+  const opsiKrs = ['KRS Sembuh', 'Rujuk Ke Faskes Lain', 'Atas Permintaan Sendiri', 'Meninggal', 'Pindah ke ruangan lain'];
+  const ketCocok = opsiKrs.find(op => krsStr.includes(op));
+  if (ketCocok) {
+    setCheckboxByValue('modalKetKrs', ketCocok, true);
+    if (ketCocok === 'Pindah ke ruangan lain') {
+      toggleModalKrsLainnya();
+      const setelahKrs = krsStr.split('Pindah ke ruangan lain')[1] || '';
+      document.getElementById('modalInputKrsLain').value = ekstrakDalamKurung(setelahKrs);
+    }
+  }
+
   document.getElementById('modalKrs').style.display = 'flex';
 }
 
@@ -2211,7 +2261,7 @@ function hitungStatistikRuangan(namaRuang) {
         const wKrs = ekstrakWaktuKrsKeMenit(i);
         if (wKrs === null) return false;
         const { awal, akhir } = rentangWindow12Ke12Ms(statTglVal);
-        return wKrs >= awal && wKrs <= akhir;
+        return wKrs > awal && wKrs <= akhir;
       });
   const petaKetKrs = new Map();
   listPasienKrs.forEach(i => {
@@ -2365,7 +2415,7 @@ function renderDaftarDokterMerawat(dokterPasienMap) {
     card.className = 'dokter-card';
     card.onclick = () => tampilkanPasienDokter(namaDr);
     card.innerHTML = `
-      <div class="dokter-card-nama">${namaDr}</div>
+      <div class="dokter-card-nama">${escapeHtml(namaDr)}</div>
       <div class="dokter-card-jumlah">Total Pasien: ${daftarPasien.length} (Klik untuk detail)</div>
     `;
     container.appendChild(card);
@@ -2483,9 +2533,9 @@ function tampilkanDetailStatistik(kategori) {
 
         return `
           <div style="margin-top: 4px; font-style: normal; color: #334155;">
-            <div><strong>Diagnosa:</strong> ${diagnosaPasien}</div>
-            <div><strong>Tindakan Operasi:</strong> ${tindakanOp}</div>
-            <div><strong>Dokter yang Merawat:</strong> ${dokterMerawat}</div>
+            <div><strong>Diagnosa:</strong> ${escapeHtml(diagnosaPasien)}</div>
+            <div><strong>Tindakan Operasi:</strong> ${escapeHtml(tindakanOp)}</div>
+            <div><strong>Dokter yang Merawat:</strong> ${escapeHtml(dokterMerawat)}</div>
           </div>
         `;
       };
@@ -2526,9 +2576,9 @@ function tampilkanDaftarPasienDiPanel(judul, listPasien, formatterExtra = null) 
       const extraRaw = formatterExtra ? formatterExtra(p) : "";
       const isHtmlBlock = typeof extraRaw === "string" && extraRaw.trim().startsWith("<div");
       const extraHtml = extraRaw
-        ? (isHtmlBlock ? extraRaw : ` — <em>${extraRaw}</em>`)
+        ? (isHtmlBlock ? extraRaw : ` — <em>${escapeHtml(extraRaw)}</em>`)
         : "";
-      li.innerHTML = `<strong>${p.namaPasien || '-'}</strong> | Usia: ${p.umur || '-'} | No. RM: ${p.noRm || '-'}${extraHtml}`;
+      li.innerHTML = `<strong>${escapeHtml(p.namaPasien || '-')}</strong> | Usia: ${escapeHtml(p.umur || '-')} | No. RM: ${escapeHtml(p.noRm || '-')}${extraHtml}`;
       ulEl.appendChild(li);
     });
   }
