@@ -58,6 +58,164 @@ function setRequiredGroup(name, isRequired) {
   });
 }
 
+function tampilkanToast(pesan, isError = false) {
+  const container = document.getElementById("toastContainer");
+  if (!container) {
+    alert(pesan);
+    return;
+  }
+  const el = document.createElement("div");
+  el.className = isError ? "toast-item toast-error" : "toast-item";
+  el.textContent = pesan;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = "0";
+    el.style.transition = "opacity 0.25s";
+    setTimeout(() => el.remove(), 260);
+  }, 3400);
+}
+
+function rapikanNoRm(nilai) {
+  return String(nilai || "")
+    .trim()
+    .replace(/\s+/g, "")
+    .replace(/[^a-zA-Z0-9.\-]/g, "")
+    .toUpperCase();
+}
+
+function rapikanUmur(nilai) {
+  const bersih = String(nilai || "").trim().replace(/\s+/g, " ");
+  if (!bersih) return "";
+  if (/^\d+$/.test(bersih)) {
+    return `${bersih} th`;
+  }
+  return bersih
+    .replace(/\b(thn|tahun)\b/gi, "th")
+    .replace(/\b(bln|bulan)\b/gi, "bl")
+    .replace(/\b(hr|hari)\b/gi, "hr");
+}
+
+function tanggalKeMenit(isoDateStr, jamStr = "00", menitStr = "00") {
+  if (!isoDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoDateStr)) return null;
+  const [y, m, d] = isoDateStr.split("-").map(Number);
+  const j = jamStr !== "" ? Number(jamStr) : 0;
+  const mn = menitStr !== "" ? Number(menitStr) : 0;
+  return new Date(y, m - 1, d, j, mn, 0, 0).getTime();
+}
+
+function validasiTanggalWaktuForm({ tglSup, isBaru, tglMrs, jamMrs, menitMrs, statusKrs, tglPulang, jamPulang, menitPulang }) {
+  const hariIniIso = new Date().toISOString().split("T")[0];
+  const msHariIni = tanggalKeMenit(hariIniIso, "23", "59");
+  const msSupAkhir = tanggalKeMenit(tglSup, "23", "59");
+
+  if (!tglSup || msSupAkhir === null) {
+    alert("Tanggal supervisi wajib diisi.");
+    return false;
+  }
+  if (msSupAkhir > msHariIni) {
+    alert("Tanggal supervisi tidak boleh melebihi hari ini.");
+    return false;
+  }
+
+  let msMrs = null;
+  if (isBaru) {
+    msMrs = tanggalKeMenit(tglMrs, jamMrs, menitMrs);
+    if (msMrs === null) {
+      alert("Tanggal dan jam MRS wajib diisi untuk pasien baru.");
+      return false;
+    }
+    if (msMrs > msHariIni) {
+      alert("Tanggal/jam MRS tidak boleh melebihi waktu saat ini.");
+      return false;
+    }
+    if (msMrs > msSupAkhir) {
+      alert("Tanggal/jam MRS tidak boleh melebihi tanggal supervisi.");
+      return false;
+    }
+  }
+
+  if (statusKrs === "Sudah Pulang") {
+    const msPulang = tanggalKeMenit(tglPulang, jamPulang, menitPulang);
+    if (msPulang === null) {
+      alert("Tanggal dan jam pulang wajib diisi untuk status Sudah Pulang.");
+      return false;
+    }
+    if (msPulang > msHariIni) {
+      alert("Tanggal/jam pulang tidak boleh melebihi waktu saat ini.");
+      return false;
+    }
+    if (msPulang > msSupAkhir) {
+      alert("Tanggal/jam pulang tidak boleh melebihi tanggal supervisi.");
+      return false;
+    }
+    if (msMrs !== null && msPulang < msMrs) {
+      alert("Waktu pulang tidak boleh lebih awal dari waktu MRS.");
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function cekDuplikatPasienDanKamar({ noRm, kamar, ruangan, tglSupervisiFormatted, editIdx }) {
+  const rmTarget = rapikanNoRm(noRm);
+  const kamarTarget = String(kamar || "").trim().toLowerCase();
+  const ruangTarget = normalisasiRuanganSheet(ruangan);
+  const tglTarget = String(tglSupervisiFormatted || "").trim();
+
+  for (let i = 0; i < dataSupervisi.length; i++) {
+    if (editIdx >= 0 && i === editIdx) continue;
+
+    const item = dataSupervisi[i];
+    const ruangItem = normalisasiRuanganSheet(item.ruangan);
+    const tglItem = normalisasiTanggalSheet(item.tglSupervisi);
+
+    if (ruangItem !== ruangTarget || tglItem !== tglTarget) continue;
+
+    const rmItem = rapikanNoRm(item.noRm);
+    if (rmTarget && rmItem && rmItem === rmTarget) {
+      return {
+        ok: false,
+        pesan: `Pasien dengan No. RM ${rmTarget} sudah tercatat di Ruang ${ruangTarget} pada tanggal ${tglTarget}. Gunakan tombol Edit jika ingin memperbarui datanya.`
+      };
+    }
+
+    const kamarItem = String(item.kamar || "").trim().toLowerCase();
+    if (kamarTarget && kamarItem && kamarItem === kamarTarget && isBelumKrs(item.krs)) {
+      return {
+        ok: false,
+        pesan: `Kamar ${item.kamar} di Ruang ${ruangTarget} pada tanggal ${tglTarget} sudah terisi pasien aktif (${item.namaPasien || "-"} | No. RM: ${item.noRm || "-"}) yang belum KRS.`
+      };
+    }
+  }
+
+  return { ok: true };
+}
+
+function formatBadgeChecklist(nilai) {
+  const bersih = normalisasiChecklistItem(nilai);
+  if (bersih === "-") return `<span style="color:#94a3b8;">-</span>`;
+  return `<span class="check-ok">${escapeHtml(bersih)}</span>`;
+}
+
+function formatBadgeKetergantungan(val) {
+  const teks = String(val || "Minimal").trim();
+  if (teks === "Total") return `<span class="badge badge-tot">Total</span>`;
+  if (teks === "Parsial") return `<span class="badge badge-par">Parsial</span>`;
+  return `<span class="badge badge-min">Minimal</span>`;
+}
+
+function formatBadgeKrs(val) {
+  const teks = String(val || "Belum").trim();
+  if (teks.startsWith("Sudah Pulang")) {
+    return `<span class="badge badge-krs-pulang">${escapeHtml(teks)}</span>`;
+  }
+  if (teks.startsWith("Rencana KRS")) {
+    return `<span class="badge badge-krs-rencana">${escapeHtml(teks)}</span>`;
+  }
+  return `<span class="badge badge-krs-belum">${escapeHtml(teks)}</span>`;
+}
+
 function kirimKeServer(payloadObj) {
   return fetch(WEB_APP_URL, {
     method: "POST",
@@ -225,7 +383,7 @@ function normalisasiRecordSupervisi(raw) {
     ruangan: normalisasiRuanganSheet(raw.ruangan || raw.Ruangan),
     tglRaw: tglIso,
     tglSupervisi: tglFormatted,
-    noRm: String(raw.noRm || raw.no_rm || raw["No. RM"] || "").trim(),
+    noRm: rapikanNoRm(raw.noRm || raw.no_rm || raw["No. RM"] || ""),
     namaPasien: String(raw.namaPasien || raw.nama_pasien || raw["Nama Pasien"] || "").trim(),
     umur: String(raw.umur || raw.Umur || "").trim(),
     diagnosa: String(raw.diagnosa || raw.Diagnosa || "").trim(),
@@ -284,6 +442,7 @@ function muatDataAwal() {
     .then(data => {
       if (data && data.status === "error") {
         console.error("Server error saat memuat data:", data.message);
+        tampilkanToast(data.message || "Gagal memuat data dari server.", true);
         return;
       }
       const listMentah = Array.isArray(data)
@@ -295,13 +454,17 @@ function muatDataAwal() {
           .map(normalisasiRecordSupervisi)
           .filter(item => item.namaPasien !== "" || item.noRm !== "");
         perbaruiSaranNoRmBelumKrs();
+        updatePilihanKamar();
         TampilkanTabelRekap();
         if (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat) {
           hitungStatistikRuangan(statistikRuanganTarget);
         }
       }
     })
-    .catch(err => console.error("Gagal memuat data dari Google Sheets:", err));
+    .catch(err => {
+      console.error("Gagal memuat data dari Google Sheets:", err);
+      tampilkanToast("Gagal memuat data dari Google Sheets.", true);
+    });
 }
 
 function isBelumKrs(statusKrs) {
@@ -337,13 +500,13 @@ function perbaruiSaranNoRmBelumKrs() {
 function isiOtomatisDariNoRm(noRmInput) {
   if (document.getElementById('editIndex').value !== "") return;
 
-  const rmBersih = String(noRmInput || "").trim().toLowerCase();
+  const rmBersih = rapikanNoRm(noRmInput).toLowerCase();
   if (!rmBersih) return;
 
   let kandidat = null;
   for (let i = dataSupervisi.length - 1; i >= 0; i--) {
     const item = dataSupervisi[i];
-    if (String(item.noRm || "").trim().toLowerCase() === rmBersih) {
+    if (rapikanNoRm(item.noRm).toLowerCase() === rmBersih) {
       if (!isBelumKrs(item.krs)) {
         return;
       }
@@ -528,6 +691,7 @@ function isiOtomatisDariNoRm(noRmInput) {
   setCheckboxByValue('lainnya', 'Restrain', isTercentang(kandidat.c_restrain));
   setCheckboxByValue('lainnya', 'KPRS', isTercentang(kandidat.c_kprs));
 
+  tampilkanToast(`Data aktif No. RM ${kandidat.noRm} dimuat otomatis.`);
   TampilkanTabelRekap();
 }
 
@@ -550,6 +714,7 @@ document.getElementById('loginForm').addEventListener('submit', function(e) {
       document.getElementById('infoPetugas').textContent = `Petugas: ${namaPerawatAktif}`;
       document.getElementById('loginModal').style.display = 'none';
       this.reset();
+      tampilkanToast(`Selamat datang, ${namaPerawatAktif}.`);
       muatDataAwal();
     } else {
       alert((res && res.message) || "ID atau Password salah. Jika belum punya akun, klik tab Buat Akun.");
@@ -664,7 +829,9 @@ function refreshHalamanRuangan() {
     btnRefresh.textContent = "↻ Memuat...";
   }
 
-  muatDataAwal().finally(() => {
+  muatDataAwal().then(() => {
+    tampilkanToast("Data berhasil diperbarui.");
+  }).finally(() => {
     if (btnRefresh) {
       btnRefresh.disabled = false;
       btnRefresh.innerHTML = "&#8635; Refresh";
@@ -673,7 +840,7 @@ function refreshHalamanRuangan() {
 }
 
 function openNav() {
-  document.getElementById("mySidebar").style.width = "250px";
+  document.getElementById("mySidebar").style.width = "260px";
 }
 
 function closeNav() {
@@ -774,26 +941,52 @@ function resetStatFilterTanggal() {
 
 function updatePilihanKamar() {
   const selectRuang = document.getElementById('ruang');
-  selectRuang.innerHTML = `<option value="">-- Pilih Kamar ${escapeHtml(ruanganAktif)} --</option>`;
+  if (!selectRuang) return;
 
-  if (ruanganAktif === "Teratai") {
-    const kamarTeratai = [
-      "Teratai 1.1", "Teratai 1.2",
-      "Teratai 2.1", "Teratai 2.2",
-      "Teratai 3.1", "Teratai 3.2",
-      "Teratai 4.1", "Teratai 4.2",
-      "Teratai 5.1", "Teratai 5.2",
-      "Teratai 6.1", "Teratai 6.2",
-      "Teratai 7.1", "Teratai 7.2"
-    ];
+  const nilaiSebelumnya = selectRuang.value;
+  const editIdxRaw = document.getElementById('editIndex') ? document.getElementById('editIndex').value : "";
+  const editIdx = editIdxRaw !== "" ? Number(editIdxRaw) : -1;
 
-    kamarTeratai.forEach(kamar => {
-      selectRuang.innerHTML += `<option value="${kamar}">${kamar}</option>`;
-    });
-  } else {
-    for (let i = 1; i <= 13; i++) {
-      selectRuang.innerHTML += `<option value="${ruanganAktif} ${i}">${ruanganAktif} ${i}</option>`;
+  const tglSupVal = document.getElementById('tglSupervisi') ? document.getElementById('tglSupervisi').value : "";
+  const tglSupFormatted = tglSupVal ? formatTanggalDDMMYYYY(tglSupVal) : "";
+
+  const petaKamarTerisi = new Map();
+  dataSupervisi.forEach((item, idx) => {
+    if (editIdx >= 0 && idx === editIdx) return;
+    if (normalisasiRuanganSheet(item.ruangan) !== ruanganAktif) return;
+    if (tglSupFormatted && normalisasiTanggalSheet(item.tglSupervisi) !== tglSupFormatted) return;
+    if (!isBelumKrs(item.krs)) return;
+
+    const k = String(item.kamar || "").trim();
+    if (k) {
+      petaKamarTerisi.set(k.toLowerCase(), item.namaPasien || "Pasien aktif");
     }
+  });
+
+  const daftarKamar = ruanganAktif === "Teratai"
+    ? [
+        "Teratai 1.1", "Teratai 1.2",
+        "Teratai 2.1", "Teratai 2.2",
+        "Teratai 3.1", "Teratai 3.2",
+        "Teratai 4.1", "Teratai 4.2",
+        "Teratai 5.1", "Teratai 5.2",
+        "Teratai 6.1", "Teratai 6.2",
+        "Teratai 7.1", "Teratai 7.2"
+      ]
+    : Array.from({ length: 13 }, (_, idx) => `${ruanganAktif} ${idx + 1}`);
+
+  selectRuang.innerHTML = `<option value="">-- Pilih Kamar ${escapeHtml(ruanganAktif)} --</option>`;
+  daftarKamar.forEach(kamar => {
+    const infoTerisi = petaKamarTerisi.get(kamar.toLowerCase());
+    const labelTampil = infoTerisi ? `${kamar} (Terisi: ${infoTerisi})` : kamar;
+    const opt = document.createElement("option");
+    opt.value = kamar;
+    opt.textContent = labelTampil;
+    selectRuang.appendChild(opt);
+  });
+
+  if (nilaiSebelumnya) {
+    selectRuang.value = nilaiSebelumnya;
   }
 }
 
@@ -860,6 +1053,7 @@ document.addEventListener('DOMContentLoaded', () => {
   perbaruiWarnaHeader(ruanganAktif);
 
   tglSupervisiEl.addEventListener('change', () => {
+    updatePilihanKamar();
     TampilkanTabelRekap();
   });
 
@@ -868,8 +1062,19 @@ document.addEventListener('DOMContentLoaded', () => {
     isiOtomatisDariNoRm(noRmEl.value);
   });
   noRmEl.addEventListener('change', () => {
+    noRmEl.value = rapikanNoRm(noRmEl.value);
     isiOtomatisDariNoRm(noRmEl.value);
   });
+  noRmEl.addEventListener('blur', () => {
+    noRmEl.value = rapikanNoRm(noRmEl.value);
+  });
+
+  const umurEl = document.getElementById('umur');
+  if (umurEl) {
+    umurEl.addEventListener('blur', () => {
+      umurEl.value = rapikanUmur(umurEl.value);
+    });
+  }
 
   updatePilihanKamar();
   isiOpsiWaktu();
@@ -1155,7 +1360,6 @@ function resetSemuaInputForm(tglPertahankan) {
   document.getElementById('editIndex').value = "";
   document.getElementById('btnSimpan').textContent = "Simpan Data Pasien";
   document.getElementById('tglSupervisi').value = tglPertahankan;
-  updatePilihanKamar();
   toggleMrsInput();
   toggleKrsInput();
   toggleGelangKuning();
@@ -1167,19 +1371,64 @@ function resetSemuaInputForm(tglPertahankan) {
   toggleEkgInput();
   toggleOperasiInput();
   toggleTirahBaringInput();
+  updatePilihanKamar();
 }
 
 document.getElementById('supervisiForm').addEventListener('submit', function (e) {
   e.preventDefault();
 
+  const tglSupVal = document.getElementById('tglSupervisi').value;
   const isPasienBaru = document.getElementById('checkPasienBaru').checked;
+  const tglM = document.getElementById('tglMrs').value;
+  const jamM = document.getElementById('jamMrs').value;
+  const menitM = document.getElementById('menitMrs').value;
+  const krsAwal = document.getElementById('krs').value;
+  const tglP = document.getElementById('tglPulang').value;
+  const jamP = document.getElementById('jamPulang').value;
+  const menitP = document.getElementById('menitPulang').value;
+
+  if (!validasiTanggalWaktuForm({
+    tglSup: tglSupVal,
+    isBaru: isPasienBaru,
+    tglMrs: tglM,
+    jamMrs: jamM,
+    menitMrs: menitM,
+    statusKrs: krsAwal,
+    tglPulang: tglP,
+    jamPulang: jamP,
+    menitPulang: menitP
+  })) {
+    return;
+  }
+
+  const noRmRapih = rapikanNoRm(document.getElementById('noRm').value);
+  const umurRapih = rapikanUmur(document.getElementById('umur').value);
+  document.getElementById('noRm').value = noRmRapih;
+  document.getElementById('umur').value = umurRapih;
+
+  const editIdxRaw = document.getElementById('editIndex').value;
+  const editIdx = editIdxRaw !== "" ? Number(editIdxRaw) : -1;
+  const isEditing = editIdx >= 0 && Boolean(dataSupervisi[editIdx]);
+
+  const kamarDipilih = document.getElementById('ruang').value;
+  const tglSupFormatted = formatTanggalDDMMYYYY(tglSupVal);
+
+  const hasilCek = cekDuplikatPasienDanKamar({
+    noRm: noRmRapih,
+    kamar: kamarDipilih,
+    ruangan: ruanganAktif,
+    tglSupervisiFormatted: tglSupFormatted,
+    editIdx: editIdx
+  });
+
+  if (!hasilCek.ok) {
+    alert(hasilCek.pesan);
+    return;
+  }
+
   let mrsVal = 'Pasien Lama';
   if (isPasienBaru) {
-    const tglM = document.getElementById('tglMrs').value;
-    const jamM = document.getElementById('jamMrs').value;
-    const menitM = document.getElementById('menitMrs').value;
     const waktuMrs = gabungTanggalDanJam(tglM, jamM, menitM);
-
     const asalDipilih = document.querySelector('input[name="asalRuangan"]:checked');
     let asalTeks = asalDipilih ? asalDipilih.value : '-';
     if (asalDipilih && asalDipilih.value === "Pindahan dari ruangan lain") {
@@ -1189,13 +1438,9 @@ document.getElementById('supervisiForm').addEventListener('submit', function (e)
     mrsVal = `Baru (${waktuMrs}) - Asal: ${asalTeks}`;
   }
 
-  let statusKrsVal = document.getElementById('krs').value;
+  let statusKrsVal = krsAwal;
   if (statusKrsVal === 'Sudah Pulang') {
-    const tglP = document.getElementById('tglPulang').value;
-    const jamP = document.getElementById('jamPulang').value;
-    const menitP = document.getElementById('menitPulang').value;
     const waktuPulang = gabungTanggalDanJam(tglP, jamP, menitP);
-
     const ketKrsDipilih = document.querySelector('input[name="keteranganKrs"]:checked');
     let ketKrsTeks = ketKrsDipilih ? ketKrsDipilih.value : '-';
     if (ketKrsDipilih && ketKrsDipilih.value === "Pindah ke ruangan lain") {
@@ -1272,9 +1517,6 @@ document.getElementById('supervisiForm').addEventListener('submit', function (e)
   const jatuhAwalVal = (isPasienBaru && cekTerpilih('jatuh', 'Asesmen awal')) ? '✓' : '-';
   const nyeriAwalVal = (isPasienBaru && cekTerpilih('nyeri', 'Asesmen awal')) ? '✓' : '-';
 
-  const editIdxRaw = document.getElementById('editIndex').value;
-  const editIdx = editIdxRaw !== "" ? Number(editIdxRaw) : -1;
-  const isEditing = editIdx >= 0 && Boolean(dataSupervisi[editIdx]);
   const idDataDipakai = isEditing
     ? dataSupervisi[editIdx].idData
     : ("SUP-" + Date.now() + "-" + Math.floor(Math.random() * 1000));
@@ -1283,14 +1525,14 @@ document.getElementById('supervisiForm').addEventListener('submit', function (e)
     aksi: isEditing ? "edit_supervisi" : "simpan_supervisi",
     idData: idDataDipakai,
     ruangan: ruanganAktif,
-    tglRaw: document.getElementById('tglSupervisi').value,
-    tglSupervisi: formatTanggalDDMMYYYY(document.getElementById('tglSupervisi').value),
-    noRm: document.getElementById('noRm').value.trim(),
+    tglRaw: tglSupVal,
+    tglSupervisi: tglSupFormatted,
+    noRm: noRmRapih,
     namaPasien: document.getElementById('namaPasien').value.trim(),
-    umur: document.getElementById('umur').value.trim(),
+    umur: umurRapih,
     diagnosa: document.getElementById('diagnosa').value.trim(),
     penjamin: document.getElementById('penjamin').value,
-    kamar: document.getElementById('ruang').value,
+    kamar: kamarDipilih,
     dpjpUtama: dpjpUtamaVal,
     rawatBersama: rawatBersamaArr.join('; ') || '-',
     mrs: mrsVal,
@@ -1332,7 +1574,7 @@ document.getElementById('supervisiForm').addEventListener('submit', function (e)
     namaPerawat: namaPerawatAktif
   };
 
-  const tglPertahankan = document.getElementById('tglSupervisi').value;
+  const tglPertahankan = tglSupVal;
   const btnSimpan = document.getElementById('btnSimpan');
   btnSimpan.disabled = true;
 
@@ -1344,16 +1586,18 @@ document.getElementById('supervisiForm').addEventListener('submit', function (e)
 
     if (!isEditing) {
       dataSupervisi.push(dataBaru);
+      tampilkanToast("Data pasien berhasil disimpan.");
     } else {
       dataSupervisi[editIdx] = dataBaru;
+      tampilkanToast("Data pasien berhasil diperbarui.");
     }
 
     perbaruiSaranNoRmBelumKrs();
+    resetSemuaInputForm(tglPertahankan);
     TampilkanTabelRekap();
     if (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat) {
       perbaruiStatistikDariFilterRiwayat();
     }
-    resetSemuaInputForm(tglPertahankan);
   }).catch(() => {
     alert("Gagal menyimpan ke Google Sheets. Periksa koneksi internet dan izin deployment Apps Script.");
   }).finally(() => {
@@ -1394,6 +1638,10 @@ function TampilkanTabelRekap() {
         ? (item.rawatBersama.join('; ') || '-')
         : (item.rawatBersama || '-');
 
+      const badgeRuang = normalisasiRuanganSheet(item.ruangan) === "Teratai"
+        ? `<span class="badge badge-teratai">${escapeHtml(item.ruangan)}</span>`
+        : `<span class="badge badge-tulip">${escapeHtml(item.ruangan)}</span>`;
+
       const tombolKrsHtml = isBelumKrs(item.krs)
         ? `<button type="button" class="btn-krs" onclick="bukaModalKrs(${index})">KRS</button>`
         : `<button type="button" class="btn-krs" style="background-color:#64748b;" onclick="bukaModalKrs(${index})" title="Pasien sudah KRS, klik untuk ubah">Ubah KRS</button>`;
@@ -1401,10 +1649,10 @@ function TampilkanTabelRekap() {
       const row = tbody.insertRow();
       row.innerHTML = `
         <td>${no++}</td>
-        <td>${escapeHtml(item.ruangan)}</td>
+        <td>${badgeRuang}</td>
         <td>${escapeHtml(item.tglSupervisi)}</td>
-        <td>${escapeHtml(item.noRm)}</td>
-        <td>${escapeHtml(item.namaPasien)}</td>
+        <td><strong>${escapeHtml(item.noRm)}</strong></td>
+        <td><strong>${escapeHtml(item.namaPasien)}</strong></td>
         <td>${escapeHtml(item.umur)}</td>
         <td>${escapeHtml(item.diagnosa)}</td>
         <td>${escapeHtml(item.penjamin)}</td>
@@ -1412,40 +1660,40 @@ function TampilkanTabelRekap() {
         <td>${escapeHtml(item.dpjpUtama)}</td>
         <td>${escapeHtml(rawatBersamaTeks)}</td>
         <td>${escapeHtml(item.mrs)}</td>
-        <td>${escapeHtml(item.krs)}</td>
-        <td>${escapeHtml(item.ketergantungan)}</td>
+        <td>${formatBadgeKrs(item.krs)}</td>
+        <td>${formatBadgeKetergantungan(item.ketergantungan)}</td>
         <td>${escapeHtml(item.terpasangInfus || '-')}</td>
         <td>${escapeHtml(item.antibiotik || '-')}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_jatuh_awal))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_jatuh_ulang))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_jatuh_kie))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_jatuh_tidak_resiko))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_jatuh_gelang))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_nyeri_awal))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_nyeri_ulang))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_nyeri_kie))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_id_injeksi))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_id_nutrisi))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_id_transfusi))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_id_sampling))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_id_diagnostik))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_askep_pengkajian))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_askep_diagnosa))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_askep_intervensi))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_askep_implementasi))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_askep_evaluasi))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_discharge))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_dc))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_ekg))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_cemas))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_operasi))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_pathway))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_ews))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_isk))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_plebitis))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_restrain))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_tirah_baring))}</td>
-        <td>${escapeHtml(normalisasiChecklistItem(item.c_kprs))}</td>
+        <td>${formatBadgeChecklist(item.c_jatuh_awal)}</td>
+        <td>${formatBadgeChecklist(item.c_jatuh_ulang)}</td>
+        <td>${formatBadgeChecklist(item.c_jatuh_kie)}</td>
+        <td>${formatBadgeChecklist(item.c_jatuh_tidak_resiko)}</td>
+        <td>${formatBadgeChecklist(item.c_jatuh_gelang)}</td>
+        <td>${formatBadgeChecklist(item.c_nyeri_awal)}</td>
+        <td>${formatBadgeChecklist(item.c_nyeri_ulang)}</td>
+        <td>${formatBadgeChecklist(item.c_nyeri_kie)}</td>
+        <td>${formatBadgeChecklist(item.c_id_injeksi)}</td>
+        <td>${formatBadgeChecklist(item.c_id_nutrisi)}</td>
+        <td>${formatBadgeChecklist(item.c_id_transfusi)}</td>
+        <td>${formatBadgeChecklist(item.c_id_sampling)}</td>
+        <td>${formatBadgeChecklist(item.c_id_diagnostik)}</td>
+        <td>${formatBadgeChecklist(item.c_askep_pengkajian)}</td>
+        <td>${formatBadgeChecklist(item.c_askep_diagnosa)}</td>
+        <td>${formatBadgeChecklist(item.c_askep_intervensi)}</td>
+        <td>${formatBadgeChecklist(item.c_askep_implementasi)}</td>
+        <td>${formatBadgeChecklist(item.c_askep_evaluasi)}</td>
+        <td>${formatBadgeChecklist(item.c_discharge)}</td>
+        <td>${formatBadgeChecklist(item.c_dc)}</td>
+        <td>${formatBadgeChecklist(item.c_ekg)}</td>
+        <td>${formatBadgeChecklist(item.c_cemas)}</td>
+        <td>${formatBadgeChecklist(item.c_operasi)}</td>
+        <td>${formatBadgeChecklist(item.c_pathway)}</td>
+        <td>${formatBadgeChecklist(item.c_ews)}</td>
+        <td>${formatBadgeChecklist(item.c_isk)}</td>
+        <td>${formatBadgeChecklist(item.c_plebitis)}</td>
+        <td>${formatBadgeChecklist(item.c_restrain)}</td>
+        <td>${formatBadgeChecklist(item.c_tirah_baring)}</td>
+        <td>${formatBadgeChecklist(item.c_kprs)}</td>
         <td>${escapeHtml(item.keterangan)}</td>
         <td>${escapeHtml(item.namaPerawat || '-')}</td>
         <td>
@@ -1554,8 +1802,20 @@ document.getElementById('formKrsPopUp').addEventListener('submit', function(e) {
   const tglP = document.getElementById('modalTglPulang').value;
   const jamP = document.getElementById('modalJamPulang').value;
   const menitP = document.getElementById('modalMenitPulang').value;
-  let ketTeks = ketDipilih.value;
+  const tglSupItem = item.tglRaw || parseTanggalKeISO(item.tglSupervisi) || new Date().toISOString().split("T")[0];
 
+  if (!validasiTanggalWaktuForm({
+    tglSup: tglSupItem,
+    isBaru: false,
+    statusKrs: "Sudah Pulang",
+    tglPulang: tglP,
+    jamPulang: jamP,
+    menitPulang: menitP
+  })) {
+    return;
+  }
+
+  let ketTeks = ketDipilih.value;
   if (ketDipilih.value === "Pindah ke ruangan lain") {
     const ruangTujuan = document.getElementById('modalInputKrsLain').value.trim();
     ketTeks = ruangTujuan ? `Pindah ke ruangan lain (${ruangTujuan})` : 'Pindah ke ruangan lain';
@@ -1575,7 +1835,9 @@ document.getElementById('formKrsPopUp').addEventListener('submit', function(e) {
     dataSupervisi[idx] = dataUpdate;
     tutupModalKrs();
     perbaruiSaranNoRmBelumKrs();
+    updatePilihanKamar();
     TampilkanTabelRekap();
+    tampilkanToast("Status KRS berhasil diperbarui.");
     if (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat) {
       perbaruiStatistikDariFilterRiwayat();
     }
@@ -1779,6 +2041,7 @@ function unduhPdf() {
 
   const namaFileTgl = filterTglFormatted ? filterTglFormatted.replace(/\//g, "-") : "Semua_Tanggal";
   doc.save(`Supervisi_${filterRuangVal}_${namaFileTgl}.pdf`);
+  tampilkanToast("File PDF berhasil diunduh.");
 }
 
 function hapusData(index) {
@@ -1797,7 +2060,9 @@ function hapusData(index) {
       }
       dataSupervisi.splice(index, 1);
       perbaruiSaranNoRmBelumKrs();
+      updatePilihanKamar();
       TampilkanTabelRekap();
+      tampilkanToast("Data supervisi berhasil dihapus.");
       if (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat) {
         perbaruiStatistikDariFilterRiwayat();
       }
@@ -1807,7 +2072,9 @@ function hapusData(index) {
   } else {
     dataSupervisi.splice(index, 1);
     perbaruiSaranNoRmBelumKrs();
+    updatePilihanKamar();
     TampilkanTabelRekap();
+    tampilkanToast("Data supervisi berhasil dihapus.");
     if (modeTampilan === "riwayat" && tampilkanStatistikDiRiwayat) {
       perbaruiStatistikDariFilterRiwayat();
     }
@@ -1831,9 +2098,9 @@ function editData(index) {
   document.getElementById("titleTabelRekap").textContent = `Rekap Hasil Supervisi - Ruang ${ruanganAktif}`;
 
   document.getElementById('supervisiForm').reset();
+  document.getElementById('editIndex').value = index;
   updatePilihanKamar();
 
-  document.getElementById('editIndex').value = index;
   document.getElementById('tglSupervisi').value = item.tglRaw || parseTanggalKeISO(item.tglSupervisi) || '';
   document.getElementById('noRm').value = item.noRm || '';
   document.getElementById('namaPasien').value = item.namaPasien || '';
@@ -2053,6 +2320,7 @@ function editData(index) {
   setCheckboxByValue('lainnya', 'KPRS', isTercentang(item.c_kprs));
 
   document.getElementById('btnSimpan').textContent = "Perbarui Data Pasien";
+  tampilkanToast(`Mode edit aktif untuk ${item.namaPasien || 'pasien'}.`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -2124,7 +2392,7 @@ function masukWindow12Ke12(item, statTglIso) {
 }
 
 function kunciUnikPasien(item) {
-  const rm = String(item.noRm || "").trim().toLowerCase();
+  const rm = rapikanNoRm(item.noRm).toLowerCase();
   if (rm && rm !== "-") return `rm:${rm}`;
   const nama = String(item.namaPasien || "").trim().toLowerCase();
   const kamar = String(item.kamar || item.ruangan || "").trim().toLowerCase();
